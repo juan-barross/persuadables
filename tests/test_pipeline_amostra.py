@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import shutil
 import warnings
 from dataclasses import dataclass

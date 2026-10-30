@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from pathlib import Path
 
 import duckdb
@@ -15,6 +13,7 @@ from persuadables import placar as placar_do_experimento
 from persuadables import uplift as modelos_de_uplift
 
 AMOSTRA = Path("data/amostra")
+PREMISSAS_PADRAO = decisao_de_orcamento.Premissas()
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 console = Console()
@@ -58,7 +57,8 @@ def auditar() -> None:
 def perfil() -> None:
     df = run_sql.construir_perfil(conexao(), pastas["reports"])
     df.to_parquet(pastas["parquet"] / "perfil_cliente.parquet", index=False)
-    console.print(f"perfil_cliente: {len(df):,} clientes, {len(df.columns) - 3} variáveis")
+    n_variaveis = len(df.columns) - len(modelos_de_uplift.FORA_DO_MODELO)
+    console.print(f"perfil_cliente: {len(df):,} clientes, {n_variaveis} variáveis")
 
 
 @app.command(help="Lê o experimento: sorteio, efeito, CUPED, poder e segmentos.")
@@ -81,8 +81,10 @@ def uplift() -> None:
 
 @app.command(help="Compara orçamentos por estratégia e grava reports/decisao.md.")
 def decisao(
-    custo: float = typer.Option(3.0, help="Custo por contato, em rublos."),
-    margem: float = typer.Option(0.20, help="Margem bruta sobre o ticket."),
+    custo: float = typer.Option(
+        PREMISSAS_PADRAO.custo_por_contato, help="Custo por contato, em rublos."
+    ),
+    margem: float = typer.Option(PREMISSAS_PADRAO.margem, help="Margem bruta sobre o ticket."),
 ) -> None:
     premissas = decisao_de_orcamento.Premissas(custo_por_contato=custo, margem=margem)
     r = decisao_de_orcamento.rodar(pastas["parquet"], pastas["reports"], premissas)
@@ -123,7 +125,9 @@ def tudo() -> None:
         "perfil": perfil,
         "placar": placar,
         "uplift": uplift,
-        "decisão": lambda: decisao(custo=3.0, margem=0.20),
+        "decisão": lambda: decisao(
+            custo=PREMISSAS_PADRAO.custo_por_contato, margem=PREMISSAS_PADRAO.margem
+        ),
         "escala": escala,
     }
     for nome, passo in passos.items():

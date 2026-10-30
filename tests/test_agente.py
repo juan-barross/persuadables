@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import json
 import shutil
 from pathlib import Path
@@ -60,6 +58,10 @@ def test_consultar_le_as_tabelas_e_so_aceita_select() -> None:
     assert agente.consultar("SELECT 1; SELECT 2").startswith("erro")
 
 
+def test_consultar_nao_le_arquivos_fora_das_tabelas() -> None:
+    assert agente.consultar("SELECT * FROM read_text('pyproject.toml')").startswith("erro")
+
+
 def test_ferramentas_descrevem_as_colunas_e_sao_estritas() -> None:
     consultar, lucro = agente.ferramentas()
     assert "curvas(estrategia, fracao, incrementais, inf, sup)" in consultar["description"]
@@ -78,6 +80,13 @@ def test_pergunta_executa_a_ferramenta_e_devolve_o_valor() -> None:
     assert r.valor == 159782.5 and (r.tokens_entrada, r.tokens_saida) == (200, 40)
     resultado = cliente.pedidos[1]["messages"][2]["content"][0]
     assert resultado["type"] == "tool_result" and '"lucro"' in resultado["content"]
+
+
+def test_pergunta_sem_resposta_final_levanta_erro() -> None:
+    entrada = {"estrategia": "uplift", "fracao": 0.15, "custo_por_contato": 3.0, "margem": 0.2}
+    chamadas = [resposta("tool_use", chamada("lucro", entrada))] * agente.MAX_VOLTAS
+    with pytest.raises(RuntimeError, match="voltas"):
+        agente.perguntar("Qual o lucro?", ClienteRoteirizado(chamadas))
 
 
 def test_gabarito_tem_dez_perguntas_com_resposta_numerica() -> None:

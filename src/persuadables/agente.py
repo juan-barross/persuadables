@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -91,7 +89,8 @@ def consultar(sql: str, reports: Path = REPORTS) -> str:
         return "erro: só um SELECT por vez"
     with duckdb.connect() as con:
         for nome, arquivo in TABELAS.items():
-            con.execute(f"CREATE VIEW {nome} AS SELECT * FROM '{(reports / arquivo).as_posix()}'")
+            con.execute(f"CREATE TABLE {nome} AS SELECT * FROM '{(reports / arquivo).as_posix()}'")
+        con.execute("SET enable_external_access = false")
         try:
             linhas = con.execute(comando).df().head(MAX_LINHAS)
         except duckdb.Error as erro:
@@ -139,13 +138,14 @@ def cliente_padrao() -> anthropic.Anthropic:
 def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
     cliente = cliente or cliente_padrao()
     mensagens = [{"role": "user", "content": pergunta}]
+    ferramentas_disponiveis = ferramentas(reports)
     entrada = saida = 0
     for _ in range(MAX_VOLTAS):
         r = cliente.messages.create(
             model=MODELO,
             max_tokens=4096,
             system=SISTEMA,
-            tools=ferramentas(reports),
+            tools=ferramentas_disponiveis,
             messages=mensagens,
             output_config={"effort": "low"},
         )
@@ -166,7 +166,7 @@ def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
             {"role": "assistant", "content": r.content},
             {"role": "user", "content": resultados},
         ]
-    return Resposta("", None, entrada, saida)
+    raise RuntimeError(f"o agente não chegou a uma resposta em {MAX_VOLTAS} voltas")
 
 
 def gabarito(reports: Path = REPORTS) -> list[tuple[str, float]]:
@@ -214,8 +214,9 @@ def acertou(resposta: float | None, esperado: float) -> bool:
 def custo_em_dolares(modelo: str, tokens_entrada: int, tokens_saida: int) -> float:
     if modelo.endswith(":free"):
         return 0.0
-    precos = DOLARES_POR_MILHAO
-    return (tokens_entrada * precos["entrada"] + tokens_saida * precos["saida"]) / 1e6
+    return (
+        tokens_entrada * DOLARES_POR_MILHAO["entrada"] + tokens_saida * DOLARES_POR_MILHAO["saida"]
+    ) / 1e6
 
 
 def avaliar(cliente=None, reports: Path = REPORTS) -> pd.DataFrame:

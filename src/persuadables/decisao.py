@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import json
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
@@ -8,12 +6,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from persuadables import graficos, relatorio
+from persuadables import graficos, relatorio, stats
 
 FRACOES = np.round(np.linspace(0.05, 1.0, 20), 2)
 FRACOES_NA_TABELA = [0.1, 0.2, 0.3, 0.5, 0.7, 1.0]
 CUSTOS_TESTADOS = (1.0, 3.0, 6.0, 10.0)
 MARGENS_TESTADAS = (0.15, 0.20, 0.30)
+REPS_DO_BOOTSTRAP = 500
 CORES = {
     "aleatório": graficos.TEXTO_SECUNDARIO,
     "propensão": graficos.AZUL,
@@ -26,10 +25,9 @@ class Premissas:
     custo_por_contato: float = 3.0
     margem: float = 0.20
     compras_por_comprador: float = 1.0
-    ticket: float | None = None
 
     def valor_por_comprador(self, ticket_da_base: float) -> float:
-        return (self.ticket or ticket_da_base) * self.margem * self.compras_por_comprador
+        return ticket_da_base * self.margem * self.compras_por_comprador
 
 
 @dataclass(frozen=True)
@@ -95,15 +93,13 @@ def incrementais_por_fracao(
     return efeito * FRACOES * n_base
 
 
-def curvas_com_ic(
-    teste: pd.DataFrame, scores: dict[str, np.ndarray], n_base: int, reps: int = 500
-) -> pd.DataFrame:
+def curvas_com_ic(teste: pd.DataFrame, scores: dict[str, np.ndarray], n_base: int) -> pd.DataFrame:
     comprou = teste["target"].to_numpy(float)
     tratado = teste["treatment_flg"].to_numpy(float)
     ordens = {nome: np.argsort(-score, kind="stable") for nome, score in scores.items()}
 
-    bootstrap = {nome: np.empty((reps, len(FRACOES))) for nome in scores}
-    for rep, pesos in enumerate(pesos_do_bootstrap(tratado.astype(bool), reps)):
+    bootstrap = {nome: np.empty((REPS_DO_BOOTSTRAP, len(FRACOES))) for nome in scores}
+    for rep, pesos in enumerate(pesos_do_bootstrap(tratado.astype(bool), REPS_DO_BOOTSTRAP)):
         for nome, ordem in ordens.items():
             bootstrap[nome][rep] = incrementais_por_fracao(
                 comprou[ordem], tratado[ordem], pesos[ordem], n_base
@@ -125,8 +121,8 @@ def curvas_com_ic(
     ).reset_index(drop=True)
 
 
-def pesos_do_bootstrap(tratado: np.ndarray, reps: int, semente: int = 42) -> Iterator[np.ndarray]:
-    rng = np.random.default_rng(semente)
+def pesos_do_bootstrap(tratado: np.ndarray, reps: int) -> Iterator[np.ndarray]:
+    rng = np.random.default_rng(stats.SEMENTE)
     indices_t, indices_c = np.flatnonzero(tratado), np.flatnonzero(~tratado)
     for _ in range(reps):
         sorteados = np.r_[

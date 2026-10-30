@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import shutil
 import urllib.request
 from dataclasses import dataclass
@@ -43,8 +41,8 @@ def fontes(base: str | None = None) -> list[Fonte]:
     return [fonte for fonte in FONTES if base is None or fonte.base == base]
 
 
-def baixar(fonte: Fonte, forcar: bool = False) -> Path:
-    if fonte.arquivo.exists() and not forcar:
+def baixar(fonte: Fonte) -> Path:
+    if fonte.arquivo.exists():
         return fonte.arquivo
     RAW.mkdir(parents=True, exist_ok=True)
     incompleto = fonte.arquivo.with_suffix(fonte.arquivo.suffix + ".part")
@@ -58,8 +56,8 @@ def baixar(fonte: Fonte, forcar: bool = False) -> Path:
     return fonte.arquivo
 
 
-def converter(fonte: Fonte, forcar: bool = False) -> Path:
-    if fonte.parquet.exists() and not forcar:
+def converter(fonte: Fonte) -> Path:
+    if fonte.parquet.exists():
         return fonte.parquet
     PARQUET.mkdir(parents=True, exist_ok=True)
     incompleto = fonte.parquet.with_suffix(".parquet.tmp")

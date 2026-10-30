@@ -1,7 +1,6 @@
-from __future__ import annotations
-
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import pandas as pd
@@ -12,8 +11,6 @@ from sklift.models import ClassTransformation, SoloModel, TwoModels
 
 from persuadables import graficos, relatorio, stats
 
-SEMENTE = 42
-EM_PP = 100
 TOPO_AVALIADO = 0.3
 GRUPO_COMPARADO = 0.2
 DECIS = 10
@@ -30,7 +27,7 @@ HIPERPARAMETROS = {
     "subsample": 0.8,
     "subsample_freq": 1,
     "colsample_bytree": 0.8,
-    "random_state": SEMENTE,
+    "random_state": stats.SEMENTE,
     "verbose": -1,
 }
 CORES = {
@@ -50,7 +47,7 @@ class Propensao:
     def __init__(self) -> None:
         self.modelo = classificador()
 
-    def fit(self, x: pd.DataFrame, comprou: pd.Series, tratado: pd.Series) -> Propensao:
+    def fit(self, x: pd.DataFrame, comprou: pd.Series, tratado: pd.Series) -> Self:
         self.modelo.fit(x, comprou)
         return self
 
@@ -64,7 +61,7 @@ class XLearner:
         self.efeito_no_controle = LGBMRegressor(**HIPERPARAMETROS)
         self.efeito_nos_tratados = LGBMRegressor(**HIPERPARAMETROS)
 
-    def fit(self, x: pd.DataFrame, comprou: pd.Series, tratado: pd.Series) -> XLearner:
+    def fit(self, x: pd.DataFrame, comprou: pd.Series, tratado: pd.Series) -> Self:
         tratado, comprou = np.asarray(tratado).astype(bool), np.asarray(comprou)
         x_t, x_c, y_t, y_c = x[tratado], x[~tratado], comprou[tratado], comprou[~tratado]
         self.compra_sem_campanha.fit(x_c, y_c)
@@ -108,9 +105,11 @@ class ResultadoUplift:
 
 def dividir(perfil: pd.DataFrame) -> Divisao:
     estrato = perfil["treatment_flg"] * 2 + perfil["target"]
-    treino, resto = train_test_split(perfil, test_size=0.4, stratify=estrato, random_state=SEMENTE)
+    treino, resto = train_test_split(
+        perfil, test_size=0.4, stratify=estrato, random_state=stats.SEMENTE
+    )
     validacao, teste = train_test_split(
-        resto, test_size=0.5, stratify=estrato.loc[resto.index], random_state=SEMENTE
+        resto, test_size=0.5, stratify=estrato.loc[resto.index], random_state=stats.SEMENTE
     )
     return Divisao(treino, validacao, teste.reset_index(drop=True))
 
@@ -145,13 +144,22 @@ def melhor_na_validacao(metricas: pd.DataFrame) -> str:
     return validacao.sort_values("auuc", ascending=False).iloc[0]["modelo"]
 
 
+def desfechos(dados: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    return dados["target"].to_numpy(), dados["treatment_flg"].to_numpy()
+
+
+def pontos_qini(dados: pd.DataFrame, score: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    comprou, tratado = desfechos(dados)
+    return qini_curve(comprou, score, tratado)
+
+
 def avaliar(dados: pd.DataFrame, score: np.ndarray) -> dict:
-    comprou, tratado = dados["target"].to_numpy(), dados["treatment_flg"].to_numpy()
-    clientes, incrementais = qini_curve(comprou, score, tratado)
+    comprou, tratado = desfechos(dados)
+    clientes, incrementais = pontos_qini(dados, score)
     no_topo = np.interp(TOPO_AVALIADO * len(comprou), clientes, incrementais)
 
     def uplift_no_topo(fracao: float) -> float:
-        return uplift_at_k(comprou, score, tratado, strategy="overall", k=fracao) * EM_PP
+        return uplift_at_k(comprou, score, tratado, strategy="overall", k=fracao) * stats.EM_PP
 
     return {
         "auuc": uplift_auc_score(comprou, score, tratado),
@@ -172,9 +180,9 @@ def efeito_observado(clientes: pd.DataFrame) -> dict:
         "n": len(clientes),
         "taxa_t": tratados.mean(),
         "taxa_c": controle.mean(),
-        "uplift_pp": efeito.diferenca * EM_PP,
-        "ic_inf_pp": efeito.ic_inf * EM_PP,
-        "ic_sup_pp": efeito.ic_sup * EM_PP,
+        "uplift_pp": efeito.diferenca * stats.EM_PP,
+        "ic_inf_pp": efeito.ic_inf * stats.EM_PP,
+        "ic_sup_pp": efeito.ic_sup * stats.EM_PP,
     }
 
 
@@ -222,7 +230,7 @@ def salvar(resultado: ResultadoUplift, scores: dict, reports: Path, dados: Path)
     no_teste = resultado.metricas_no_teste
     texto = relatorio.preencher(
         "uplift",
-        semente=SEMENTE,
+        semente=stats.SEMENTE,
         n_treino=len(resultado.divisao.treino),
         n_validacao=len(resultado.divisao.validacao),
         n_teste=len(teste),
@@ -248,8 +256,7 @@ def linhas_por_decil(do_escolhido: pd.DataFrame, da_propensao: pd.DataFrame) -> 
 
 
 def curva_qini(dados: pd.DataFrame, score: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    comprou, tratado = dados["target"].to_numpy(), dados["treatment_flg"].to_numpy()
-    clientes, incrementais = qini_curve(comprou, score, tratado)
+    clientes, incrementais = pontos_qini(dados, score)
     fracoes = np.linspace(0, 1, 101)
     return fracoes, np.interp(fracoes * len(dados), np.r_[0, clientes], np.r_[0, incrementais])
 

@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from pathlib import Path
 
 import duckdb
@@ -10,7 +8,6 @@ from scipy import stats as st
 
 from persuadables import graficos, relatorio, run_sql, stats
 
-EM_PP = 100
 COVARIAVEIS_CUPED = (
     "n_transacoes n_transacoes_30d dias_com_compra dias_desde_ultima intervalo_medio_dias "
     "gasto_total gasto_30d ticket_medio pontos_gastos ja_resgatou"
@@ -49,13 +46,13 @@ def resumir(sql: dict[str, pd.DataFrame], perfil: pd.DataFrame, segmentos: pd.Da
     efeito = sql["03_efeito"].iloc[0]
     n_t, n_c = int(efeito["n_t"]), int(efeito["n_c"])
     boot_inf, boot_sup = stats.bootstrap_diferenca(perfil["target"], perfil["treatment_flg"], 5000)
-    mde_pp = stats.efeito_minimo_detectavel(efeito["taxa_c"], n_t, n_c) * EM_PP
+    mde_pp = stats.efeito_minimo_detectavel(efeito["taxa_c"], n_t, n_c) * stats.EM_PP
     por_braco_num_decil = (n_t + n_c) // 20
     mde_decil = stats.efeito_minimo_detectavel(
         efeito["taxa_c"], por_braco_num_decil, por_braco_num_decil
     )
     bruto, cuped = cuped_por_regressao(perfil)
-    reducao_variancia = 1 - (cuped.erro_padrao / bruto.erro_padrao) ** 2
+    reducao_variancia = stats.reducao_variancia(bruto, cuped)
     ticket = segmentos[segmentos["segmento"] == "decil_ticket"].set_index("nivel")["efeito_pp"]
     return {
         "n_t": n_t,
@@ -67,17 +64,17 @@ def resumir(sql: dict[str, pd.DataFrame], perfil: pd.DataFrame, segmentos: pd.Da
         "efeito_pp": efeito["efeito_pp"],
         "ic_inf_pp": efeito["ic_inf_pp"],
         "ic_sup_pp": efeito["ic_sup_pp"],
-        "boot_inf_pp": boot_inf * EM_PP,
-        "boot_sup_pp": boot_sup * EM_PP,
+        "boot_inf_pp": boot_inf * stats.EM_PP,
+        "boot_sup_pp": boot_sup * stats.EM_PP,
         "p_valor": 2 * st.norm.sf(abs(efeito["z"])),
         "compraria_sem_campanha": efeito["taxa_c"] / efeito["taxa_t"],
         "mde_pp": mde_pp,
-        "mde_decil_pp": mde_decil * EM_PP,
+        "mde_decil_pp": mde_decil * stats.EM_PP,
         "efeito_em_mdes": efeito["efeito_pp"] / mde_pp,
         "n_covariaveis": len(COVARIAVEIS_CUPED),
         "cuped": cuped,
         "cuped_reducao_variancia": reducao_variancia,
-        "cuped_reducao_ic": 1 - cuped.largura / bruto.largura,
+        "cuped_reducao_ic": stats.reducao_largura(bruto, cuped),
         "clientes_extras_equivalentes": 1 / (1 - reducao_variancia) - 1,
         "ticket_min_pp": ticket.min(),
         "ticket_min_nivel": ticket.idxmin(),
@@ -101,7 +98,8 @@ def cuped_por_regressao(perfil: pd.DataFrame) -> tuple[stats.Efeito, stats.Efeit
         x = sm.add_constant(pd.concat(explicativas, axis=1))
         regressao = sm.OLS(perfil["target"].astype(float), x).fit(cov_type="HC1")
         return stats.efeito_de(
-            regressao.params["treatment_flg"] * EM_PP, regressao.bse["treatment_flg"] * EM_PP
+            regressao.params["treatment_flg"] * stats.EM_PP,
+            regressao.bse["treatment_flg"] * stats.EM_PP,
         )
 
     return efeito_do_tratamento(tratado), efeito_do_tratamento(tratado, covariaveis)

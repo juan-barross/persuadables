@@ -1,13 +1,14 @@
-from __future__ import annotations
-
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-CORTE = pd.Timestamp("2019-03-19")
+from persuadables import run_sql
+
+CORTE = pd.Timestamp(run_sql.DATA_DE_CORTE)
 INICIO = pd.Timestamp("2018-11-21")
 DIAS_DE_HISTORICO = (CORTE - INICIO).days
+SEMENTE = 7
 
 FRACAO_NO_EXPERIMENTO = 0.6
 FRACAO_QUE_PAROU_DE_COMPRAR = 0.25
@@ -25,8 +26,8 @@ COLUNAS_DE_PURCHASES = (
 ).split()
 
 
-def gerar(destino: Path, n_clientes: int = 3000, semente: int = 7) -> Path:
-    rng = np.random.default_rng(semente)
+def gerar(destino: Path, n_clientes: int = 3000) -> Path:
+    rng = np.random.default_rng(SEMENTE)
     ids = np.array([f"c{i:05d}" for i in range(n_clientes)])
 
     transacoes_passadas = _transacoes_antes_do_corte(rng, ids)

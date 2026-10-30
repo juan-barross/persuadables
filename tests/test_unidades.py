@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import gzip
 from pathlib import Path
 
@@ -176,9 +174,9 @@ def test_financeiro_calcula_lucro() -> None:
     assert (linha["custo"], linha["lucro"], linha["lucro_inf"]) == (1000, 0, -500)
 
 
-def test_premissas_usam_ticket_da_base_quando_nao_informado() -> None:
+def test_valor_por_comprador_e_ticket_vezes_margem_vezes_compras() -> None:
     assert decisao.Premissas(margem=0.2).valor_por_comprador(500) == 100
-    assert decisao.Premissas(margem=0.2, ticket=100).valor_por_comprador(500) == 20
+    assert decisao.Premissas(margem=0.2, compras_por_comprador=2).valor_por_comprador(500) == 200
 
 
 def test_sensibilidade_testa_doze_cenarios() -> None:

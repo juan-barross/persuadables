@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import numbers
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -33,7 +31,7 @@ def tabela(df: pd.DataFrame, casas: int = 4) -> str:
     return "\n".join([cabecalho, separador, *linhas])
 
 
-def de_consultas(titulo: str, resultados: list[Resultado], introducao: str) -> str:
+def de_consultas(titulo: str, resultados: list["Resultado"], introducao: str) -> str:
     partes = [f"# {titulo}", "", introducao, ""]
     for r in resultados:
         if r.df is not None:
@@ -42,14 +40,12 @@ def de_consultas(titulo: str, resultados: list[Resultado], introducao: str) -> s
 
 
 def _formatar(valor: object, casas: int) -> str:
+    if pd.isna(valor):
+        return ""
     if isinstance(valor, bool):
         return str(valor)
     if isinstance(valor, numbers.Integral):
         return f"{valor:,}"
     if isinstance(valor, numbers.Real):
-        if valor != valor:
-            return ""
         return f"{valor:,.{casas}f}".rstrip("0").rstrip(".")
-    if valor is None or valor is pd.NaT:
-        return ""
     return str(valor)

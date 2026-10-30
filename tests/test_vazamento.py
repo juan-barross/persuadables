@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import re
 from pathlib import Path
 
@@ -9,8 +7,8 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 from persuadables import run_sql
+from persuadables.amostra import CORTE
 
-CORTE = pd.Timestamp(run_sql.DATA_DE_CORTE)
 CORTE_SQL = f"TIMESTAMP '{CORTE}'"
 
 

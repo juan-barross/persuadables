@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +32,8 @@ def test_cuped_por_estatisticas_suficientes_bate_com_python(criteo_falsa) -> Non
     sql = rodar(pasta, "04_cuped").set_index("covariavel")
     for f in ("f0", "f1", "f2"):
         py = stats.cuped(d["visit"], d[f], d["treatment"])
-        assert sql.loc[f, "reducao_variancia"] == pytest.approx(py.reducao_variancia, abs=1e-9)
+        reducao = stats.reducao_variancia(py.efeito_bruto, py.efeito_ajustado)
+        assert sql.loc[f, "reducao_variancia"] == pytest.approx(reducao, abs=1e-9)
         assert sql.loc[f, "efeito_cuped_pp"] == pytest.approx(
             py.efeito_ajustado.diferenca * 100, abs=1e-9
         )

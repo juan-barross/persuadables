@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import numpy as np
 import pytest
 from statsmodels.stats.multitest import multipletests
@@ -45,7 +43,8 @@ def test_cuped_reduz_variancia_em_rho_quadrado_sem_viesar() -> None:
     y = 0.6 * x + rng.normal(size=n) + 0.05 * t
     r = stats.cuped(y, x, t)
     assert r.efeito_ajustado.diferenca == pytest.approx(0.05, abs=0.01)
-    assert r.reducao_variancia == pytest.approx(r.correlacao**2, abs=0.01)
+    reducao = stats.reducao_variancia(r.efeito_bruto, r.efeito_ajustado)
+    assert reducao == pytest.approx(r.correlacao**2, abs=0.01)
     assert r.efeito_ajustado.largura < r.efeito_bruto.largura
 
 
