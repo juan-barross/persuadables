@@ -1,8 +1,8 @@
 variavel,media_tratamento,media_controle,smd
-decil_gasto,5.51371,5.48626,0.00955683
+decil_gasto,5.51381,5.48633,0.00956732
 dias_desde_primeira,97.8927,97.6597,0.00863367
 dias_desde_emissao,435.101,433.36,0.00854955
-decil_frequencia,5.51149,5.48848,0.00801128
+decil_frequencia,5.64791,5.62665,0.00754781
 media_movel_3m_anterior,1996.72,1980.4,0.00736253
 n_transacoes,20.1856,20.0561,0.00730303
 ja_resgatou,0.800682,0.797937,0.00685348
@@ -27,7 +27,7 @@ gasto_mes_1,2199.93,2193.23,0.0024504
 intervalo_medio_dias,9.32035,9.34436,-0.00228954
 genero_desconhecido,0.463538,0.464601,-0.00213042
 pontos_gastos,79.9766,79.7263,0.00186897
-decil_ticket,5.50231,5.49765,0.00162034
+decil_ticket,5.50239,5.49767,0.00164124
 intervalo_desvio_dias,8.02534,8.03752,-0.00156537
 prop_loja_principal,0.751728,0.752006,-0.00124745
 razao_ultimo_vs_media,2.63815,2.5875,0.00122473

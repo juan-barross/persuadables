@@ -1,0 +1,25 @@
+{
+  "codigo_sha": "febc3d3daf3fcbfa83fc72d6b4e61286eeb884ef",
+  "alteracoes_nao_commitadas": true,
+  "versoes": {
+    "lightgbm": "4.7.0",
+    "scikit-uplift": "0.5.1"
+  },
+  "hiperparametros": {
+    "n_estimators": 300,
+    "learning_rate": 0.03,
+    "num_leaves": 31,
+    "min_child_samples": 200,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "random_state": 42,
+    "deterministic": true,
+    "force_row_wise": true,
+    "n_jobs": 1,
+    "verbose": -1
+  },
+  "semente": 42,
+  "linhas_do_perfil": 200039,
+  "perfil_sha256": "7fc6486a40c0ba99b575de3a4e49e2ad7838fb57d130e058754bb90cfaa78d2b"
+}

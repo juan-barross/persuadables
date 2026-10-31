@@ -1,17 +1,3 @@
-CREATE OR REPLACE TABLE gasto_mensal AS
-WITH mensal AS (
-    SELECT client_id, DATE_TRUNC('month', quando) AS mes, SUM(valor) AS gasto_mes
-    FROM transacoes
-    GROUP BY client_id, mes
-)
-
-SELECT
-    client_id,
-    mes,
-    gasto_mes,
-    gasto_mes - LAG(gasto_mes) OVER (PARTITION BY client_id ORDER BY mes) AS variacao
-FROM mensal;
-
 CREATE OR REPLACE TABLE f_tendencia AS
 WITH janelas AS (
     SELECT

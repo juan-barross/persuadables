@@ -11,10 +11,13 @@ UNION ALL
 SELECT 'client_id repetido em uplift_train', COUNT(*) - COUNT(DISTINCT client_id)
 FROM uplift_train
 UNION ALL
-SELECT 'treatment_flg fora de {0, 1}', COUNT(*) FILTER (WHERE treatment_flg NOT IN (0, 1))
+SELECT
+    'treatment_flg fora de {0, 1}',
+    COUNT(*) FILTER (WHERE treatment_flg IS NULL OR treatment_flg NOT IN (0, 1))
 FROM uplift_train
 UNION ALL
-SELECT 'target fora de {0, 1}', COUNT(*) FILTER (WHERE target NOT IN (0, 1)) FROM uplift_train
+SELECT 'target fora de {0, 1}', COUNT(*) FILTER (WHERE target IS NULL OR target NOT IN (0, 1))
+FROM uplift_train
 UNION ALL
 SELECT 'transações com mais de um cliente, loja ou horário', COUNT(*)
 FROM (

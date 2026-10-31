@@ -29,4 +29,4 @@ WHERE first_redeem_date >= GETVARIABLE('data_de_corte')
 UNION ALL
 SELECT 'clientes com idade fora de 14 a 100 anos', CAST(COUNT(*) AS VARCHAR)
 FROM clients
-WHERE age NOT BETWEEN 14 AND 100;
+WHERE age IS NULL OR age NOT BETWEEN 14 AND 100;

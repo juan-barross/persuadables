@@ -3,8 +3,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from oraculos import cuped
 
 from persuadables import run_sql, stats
+
+COVARIAVEIS = ["f0", "f1", "f2"]
+UNICA_QUE_EXPLICA_A_VISITA = "f1"
 
 
 @pytest.fixture(scope="module")
@@ -23,22 +27,31 @@ def criteo_falsa(tmp_path_factory: pytest.TempPathFactory) -> tuple[pd.DataFrame
 
 
 def rodar(pasta: Path, nome: str) -> pd.DataFrame:
-    con = run_sql.conectar(pasta)
+    con = run_sql.conectar(pasta, obrigatorias=("criteo",))
     return run_sql.rodar_arquivo(con, run_sql.SQL / "30_escala_criteo" / f"{nome}.sql").df
 
 
-def test_cuped_por_estatisticas_suficientes_bate_com_python(criteo_falsa) -> None:
+@pytest.mark.parametrize("covariavel", COVARIAVEIS)
+def test_reducao_de_variancia_do_cuped_em_sql_bate_com_python(criteo_falsa, covariavel) -> None:
     d, pasta = criteo_falsa
     sql = rodar(pasta, "04_cuped").set_index("covariavel")
-    for f in ("f0", "f1", "f2"):
-        py = stats.cuped(d["visit"], d[f], d["treatment"])
-        reducao = stats.reducao_variancia(py.efeito_bruto, py.efeito_ajustado)
-        assert sql.loc[f, "reducao_variancia"] == pytest.approx(reducao, abs=1e-9)
-        assert sql.loc[f, "efeito_cuped_pp"] == pytest.approx(
-            py.efeito_ajustado.diferenca * 100, abs=1e-9
-        )
-    unica_que_explica_a_visita = "f1"
-    assert sql.index[0] == unica_que_explica_a_visita
+    py = cuped(d["visit"], d[covariavel], d["treatment"])
+    reducao = stats.reducao_variancia(py.efeito_bruto, py.efeito_ajustado)
+    assert sql.loc[covariavel, "reducao_variancia"] == pytest.approx(reducao, abs=1e-9)
+
+
+@pytest.mark.parametrize("covariavel", COVARIAVEIS)
+def test_efeito_do_cuped_em_sql_bate_com_python(criteo_falsa, covariavel) -> None:
+    d, pasta = criteo_falsa
+    sql = rodar(pasta, "04_cuped").set_index("covariavel")
+    py = cuped(d["visit"], d[covariavel], d["treatment"])
+    esperado = py.efeito_ajustado.diferenca * stats.EM_PP
+    assert sql.loc[covariavel, "efeito_cuped_pp"] == pytest.approx(esperado, abs=1e-9)
+
+
+def test_cuped_ordena_pela_covariavel_que_explica_a_visita(criteo_falsa) -> None:
+    _, pasta = criteo_falsa
+    assert rodar(pasta, "04_cuped").iloc[0]["covariavel"] == UNICA_QUE_EXPLICA_A_VISITA
 
 
 def test_efeito_em_visita_bate_com_python(criteo_falsa) -> None:
@@ -48,8 +61,8 @@ def test_efeito_em_visita_bate_com_python(criteo_falsa) -> None:
     py = stats.diferenca_proporcoes(
         y[t == 1].sum(), (t == 1).sum(), y[t == 0].sum(), (t == 0).sum()
     )
-    assert sql.loc["visit", "efeito_pp"] == pytest.approx(py.diferenca * 100)
-    assert sql.loc["visit", "ic_inf_pp"] == pytest.approx(py.ic_inf * 100, rel=1e-5)
+    assert sql.loc["visit", "efeito_pp"] == pytest.approx(py.diferenca * stats.EM_PP)
+    assert sql.loc["visit", "ic_inf_pp"] == pytest.approx(py.ic_inf * stats.EM_PP, rel=1e-5)
 
 
 def test_sorteio_usa_treatment_e_nao_exposure(criteo_falsa) -> None:

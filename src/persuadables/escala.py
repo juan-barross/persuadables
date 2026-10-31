@@ -32,19 +32,7 @@ def pico_de_memoria_mb() -> float:
 
 def rodar(con: duckdb.DuckDBPyConnection, reports: Path, parquet: Path) -> ResultadoEscala:
     linhas = con.sql("SELECT COUNT(*) FROM criteo").fetchone()[0]
-    consultas, medicoes = {}, []
-    for arquivo in sorted((run_sql.SQL / "30_escala_criteo").glob("*.sql")):
-        r = run_sql.rodar_arquivo(con, arquivo)
-        consultas[r.nome] = r.df
-        medicoes.append(
-            {
-                "consulta": r.nome,
-                "segundos": r.segundos,
-                "linhas_por_segundo_mi": linhas / r.segundos / 1e6,
-                "pico_memoria_processo_mb": pico_de_memoria_mb(),
-            }
-        )
-    medicoes = pd.DataFrame(medicoes)
+    consultas, medicoes = _medir(con, linhas)
 
     destino = reports / "30_escala_criteo"
     relatorio.salvar_csv(medicoes, destino / "medicoes.csv")
@@ -56,16 +44,35 @@ def rodar(con: duckdb.DuckDBPyConnection, reports: Path, parquet: Path) -> Resul
         segundos=float(medicoes["segundos"].sum()),
         pico_memoria_mb=float(medicoes["pico_memoria_processo_mb"].max()),
     )
-    texto = texto_do_relatorio(resultado, consultas, medicoes, con, parquet)
+    threads = con.sql("SELECT current_setting('threads')").fetchone()[0]
+    texto = texto_do_relatorio(resultado, consultas, medicoes, threads, parquet)
     (reports / "escala_criteo.md").write_text(texto, encoding="utf-8")
     return resultado
+
+
+def _medir(
+    con: duckdb.DuckDBPyConnection, linhas: int
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    consultas, medicoes = {}, []
+    for arquivo in run_sql.arquivos_sql("30_escala_criteo"):
+        r = run_sql.rodar_arquivo(con, arquivo)
+        consultas[r.nome] = r.df
+        medicoes.append(
+            {
+                "consulta": r.nome,
+                "segundos": r.segundos,
+                "linhas_por_segundo_mi": linhas / r.segundos / 1e6,
+                "pico_memoria_processo_mb": pico_de_memoria_mb(),
+            }
+        )
+    return consultas, pd.DataFrame(medicoes)
 
 
 def texto_do_relatorio(
     resultado: ResultadoEscala,
     consultas: dict[str, pd.DataFrame],
     medicoes: pd.DataFrame,
-    con: duckdb.DuckDBPyConnection,
+    threads_duckdb: int,
     parquet: Path,
 ) -> str:
     efeito = consultas["03_efeito"].set_index("desfecho")
@@ -80,7 +87,7 @@ def texto_do_relatorio(
         cpu_logicas=os.cpu_count(),
         ram_total_gb=psutil.virtual_memory().total / GIGABYTE,
         versao_duckdb=duckdb.__version__,
-        threads_duckdb=con.sql("SELECT current_setting('threads')").fetchone()[0],
+        threads_duckdb=threads_duckdb,
         sorteio=consultas["01_sorteio"].iloc[0],
         max_abs_smd=consultas["02_balanco"]["smd"].abs().max(),
         visita=efeito.loc["visit"],

@@ -47,8 +47,11 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = ["E", "F", "I", "UP", "B", "SIM", "FBT"]
 ignore = ["SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/persuadables/cli.py" = ["FBT001", "FBT003"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

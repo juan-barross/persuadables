@@ -1,0 +1,5 @@
+comparado,diferenca,inf,sup,empate
+propensão,0.0238626,0.00862836,0.0383541,False
+T-learner,0.0093847,0.00151456,0.0184051,False
+X-learner,0.00514213,-0.00136705,0.0117324,True
+class transformation,0.00676103,-0.00194704,0.0157944,True

@@ -1,5 +1,5 @@
 consulta,segundos,linhas_por_segundo_mi,pico_memoria_processo_mb
-01_sorteio,0.76797,18.2033,127.23
-02_balanco,7.52269,1.85832,127.23
-03_efeito,1.37039,10.2012,127.23
-04_cuped,3.92312,3.56338,127.23
+01_sorteio,0.587452,23.797,183.82
+02_balanco,14.0448,0.995354,183.82
+03_efeito,2.68627,5.20408,183.82
+04_cuped,9.53168,1.46665,183.82

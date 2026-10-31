@@ -5,7 +5,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from persuadables.decisao import CORES, financeiro
+from persuadables.decisao import CORES, Premissas, financeiro, melhor_ponto
+from persuadables.relatorio import milhar
 
 DECISAO = Path(__file__).resolve().parents[1] / "reports" / "50_decisao"
 COLUNAS_DO_DETALHE = {
@@ -13,13 +14,18 @@ COLUNAS_DO_DETALHE = {
     "incrementais": "compradores a mais",
     "inf": "IC inf.",
     "sup": "IC sup.",
+    "ticket": "ticket dos contatados (₽)",
     "custo": "custo (₽)",
     "lucro": "lucro (₽)",
+    "lucro_vs_todos": "lucro menos o de mandar para todos (₽)",
 }
 
 
-def com_milhar(valor: float) -> str:
-    return f"{valor:,.0f}".replace(",", ".")
+@st.cache_data
+def _carregar() -> tuple[pd.DataFrame, dict]:
+    curvas = pd.read_csv(DECISAO / "curvas.csv")
+    premissas = json.loads((DECISAO / "premissas.json").read_text(encoding="utf-8"))
+    return curvas, premissas
 
 
 def grafico_de_lucro(por_orcamento: pd.DataFrame, fracao: float) -> alt.LayerChart:
@@ -49,22 +55,10 @@ def grafico_de_lucro(por_orcamento: pd.DataFrame, fracao: float) -> alt.LayerCha
     return (faixas + linhas + zero + orcamento).properties(height=380)
 
 
-def main() -> None:
-    st.set_page_config(page_title="Quem deve receber a campanha?", layout="wide")
-    curvas = pd.read_csv(DECISAO / "curvas.csv")
-    premissas = json.loads((DECISAO / "premissas.json").read_text(encoding="utf-8"))
-    st.title("Quem deve receber a campanha?")
-    st.caption(
-        "X5 RetailHero: experimento randomizado com 200 mil clientes. As curvas vêm do conjunto "
-        "de teste dos modelos; valores em rublos. Código e método no README do repositório."
-    )
-
+def _barra_lateral(premissas: dict, curvas: pd.DataFrame) -> tuple[Premissas, float]:
     with st.sidebar:
         st.header("Premissas")
         custo = st.slider("Custo por contato (₽)", 0.0, 15.0, premissas["custo_por_contato"], 0.5)
-        ticket = st.slider(
-            "Ticket de uma compra (₽)", 100, 1500, round(premissas["ticket_base"]), 10
-        )
         margem = st.slider("Margem bruta", 0.05, 0.50, premissas["margem"], 0.01)
         compras = st.slider("Compras por comprador incremental", 1.0, 4.0, 1.0, 0.5)
         st.header("Orçamento")
@@ -74,40 +68,72 @@ def main() -> None:
             value=0.3,
             format_func=lambda f: f"{f:.0%}",
         )
+    return Premissas(custo, margem, compras), fracao
 
-    valor = ticket * margem * compras
-    por_orcamento = financeiro(curvas, premissas["n_base"], valor, custo)
-    no_orcamento = por_orcamento[por_orcamento["fracao"] == fracao].set_index("estrategia")
-    uplift = por_orcamento[por_orcamento["estrategia"] == "uplift"]
-    melhor, escolhido = uplift.loc[uplift["lucro"].idxmax()], no_orcamento.loc["uplift"]
+
+def _indicadores(por_orcamento: pd.DataFrame, no_orcamento: pd.DataFrame, fracao: float) -> None:
+    escolhido, melhor = no_orcamento.loc["uplift"], melhor_ponto(por_orcamento)
     vantagem = escolhido["incrementais"] - no_orcamento.loc["propensão", "incrementais"]
-
+    intervalo_do_lucro = f"[{milhar(escolhido['lucro_inf'])}; {milhar(escolhido['lucro_sup'])}]"
+    intervalo_da_diferenca = (
+        f"[{milhar(escolhido['lucro_vs_todos_inf'])}; {milhar(escolhido['lucro_vs_todos_sup'])}]"
+    )
     indicadores = [
         (
             f"Compradores a mais, uplift em {fracao:.0%}",
-            com_milhar(escolhido["incrementais"]),
-            f"{vantagem:+,.0f} vs propensão".replace(",", "."),
+            milhar(escolhido["incrementais"]),
+            f"{milhar(vantagem, sinal=True)} vs propensão",
         ),
         (
             f"Lucro, uplift em {fracao:.0%}",
-            f"₽ {com_milhar(escolhido['lucro'])}",
-            f"IC [{com_milhar(escolhido['lucro_inf'])}; {com_milhar(escolhido['lucro_sup'])}]",
+            f"₽ {milhar(escolhido['lucro'])}",
+            f"IC {intervalo_do_lucro}",
         ),
-        ("Lucro, mandar para todos", f"₽ {com_milhar(uplift.iloc[-1]['lucro'])}", None),
-        ("Melhor fração por uplift", f"{melhor['fracao']:.0%}", f"₽ {com_milhar(melhor['lucro'])}"),
+        (
+            "Diferença para mandar para todos",
+            f"₽ {milhar(escolhido['lucro_vs_todos'], sinal=True)}",
+            f"IC {intervalo_da_diferenca}",
+        ),
+        (
+            "Fração escolhida na validação",
+            f"{melhor['fracao']:.0%}",
+            f"₽ {milhar(melhor['lucro'])} no teste",
+        ),
     ]
-    for coluna, (rotulo, valor_exibido, detalhe) in zip(st.columns(4), indicadores, strict=True):
-        coluna.metric(rotulo, valor_exibido, detalhe, delta_color="off")
+    for coluna, (rotulo, valor, detalhe) in zip(
+        st.columns(len(indicadores)), indicadores, strict=True
+    ):
+        coluna.metric(rotulo, valor, detalhe, delta_color="off")
 
-    st.subheader("Lucro incremental por orçamento")
-    st.altair_chart(grafico_de_lucro(por_orcamento, fracao), use_container_width=True)
+
+def _detalhe(no_orcamento: pd.DataFrame, fracao: float) -> None:
     st.subheader(f"Detalhe em {fracao:.0%} da base")
     detalhe = no_orcamento[list(COLUNAS_DO_DETALHE)].rename(columns=COLUNAS_DO_DETALHE)
-    st.dataframe(detalhe.style.format(com_milhar), use_container_width=True)
+    st.dataframe(detalhe.style.format(milhar), use_container_width=True)
+    valor = no_orcamento.loc["uplift", "valor_por_comprador"]
     st.caption(
-        f"Valor de um comprador incremental com estas premissas: ₽ {valor:,.1f}. "
-        "O aleatório é a reta do efeito médio do experimento. Faixas: IC 95% por bootstrap."
+        f"Valor de um comprador incremental no uplift nesta fração: ₽ {milhar(valor, 1)}, com o "
+        "ticket médio de quem recebe. O aleatório é a reta do efeito médio do experimento. "
+        "Faixas: IC 95% por bootstrap. A fração escolhida na validação não é a de maior lucro "
+        "no teste."
     )
+
+
+def main() -> None:
+    st.set_page_config(page_title="Quem deve receber a campanha?", layout="wide")
+    curvas, premissas = _carregar()
+    st.title("Quem deve receber a campanha?")
+    st.caption(
+        "X5 RetailHero: experimento randomizado com 200 mil clientes. As curvas vêm do conjunto "
+        "de teste dos modelos; valores em rublos. Código e método no README do repositório."
+    )
+    premissas_escolhidas, fracao = _barra_lateral(premissas, curvas)
+    por_orcamento = financeiro(curvas, premissas["n_base"], premissas_escolhidas)
+    no_orcamento = por_orcamento[por_orcamento["fracao"] == fracao].set_index("estrategia")
+    _indicadores(por_orcamento, no_orcamento, fracao)
+    st.subheader("Lucro incremental por orçamento")
+    st.altair_chart(grafico_de_lucro(por_orcamento, fracao), use_container_width=True)
+    _detalhe(no_orcamento, fracao)
 
 
 main()

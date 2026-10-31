@@ -6,18 +6,18 @@ Gerado por `persuadables escala`. As mesmas consultas do placar da X5 (sorteio, 
 
 ## Tempo e memória
 
-**13,979,592 linhas, 13.6 s no total, pico de memória do processo de 127 MB**,
+**13,979,592 linhas, 26.9 s no total, pico de memória do processo de 184 MB**,
 lendo direto de um Parquet de 177 MB.
 
 | consulta | segundos | linhas_por_segundo_mi | pico_memoria_processo_mb |
 |---|---|---|---|
-| 01_sorteio | 0.77 | 18.2 | 127.23 |
-| 02_balanco | 7.52 | 1.86 | 127.23 |
-| 03_efeito | 1.37 | 10.2 | 127.23 |
-| 04_cuped | 3.92 | 3.56 | 127.23 |
+| 01_sorteio | 0.59 | 23.8 | 183.82 |
+| 02_balanco | 14.04 | 1 | 183.82 |
+| 03_efeito | 2.69 | 5.2 | 183.82 |
+| 04_cuped | 9.53 | 1.47 | 183.82 |
 
 Máquina: Windows 11, 8 CPUs lógicas, 4 GB de RAM,
-DuckDB 1.5.6 com 8 threads. O pico é do processo Python inteiro
+DuckDB 1.5.6 com 2 threads. O pico é do processo Python inteiro
 (inclui pandas e o próprio DuckDB) e é cumulativo: cada linha mostra o maior valor até ali.
 
 ## O que o placar diz

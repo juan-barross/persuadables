@@ -18,23 +18,28 @@ PAINEIS = {
     "decil_ticket": "Decil de ticket médio (D01 = ticket menor)",
 }
 COLUNAS_DA_TABELA = "segmento nivel n_t n_c efeito_pp ic_inf_pp ic_sup_pp q_bh".split()
+REPS_DO_BOOTSTRAP_DO_EFEITO = 5000
+DECIS = 10
+BRACOS = 2
+FOLGA_DO_EIXO = 0.05
 
 
 def rodar(con: duckdb.DuckDBPyConnection, reports: Path) -> dict:
     sql = {r.nome: r.df for r in run_sql.rodar_pasta(con, "20_placar_experimento", reports)}
+    efeito = sql["03_efeito"].iloc[0]
     colunas = ", ".join(["treatment_flg", "target", *COVARIAVEIS_CUPED])
-    perfil = con.sql(f"SELECT {colunas} FROM perfil_cliente").df()
+    perfil = con.sql(f"SELECT {colunas} FROM perfil_cliente ORDER BY client_id").df()
     segmentos = segmentos_com_bh(sql["05_segmentos"])
     relatorio.salvar_csv(segmentos, reports / "20_placar_experimento" / "05_segmentos_bh.csv")
 
-    resumo = resumir(sql, perfil, segmentos)
+    resumo = resumir(efeito, sql["02_balanco"], perfil, segmentos)
     grafico_segmentos(
         segmentos, resumo["efeito_pp"], reports / "figuras" / "efeito_por_segmento.png"
     )
     texto = relatorio.preencher(
         "placar",
         **resumo,
-        efeito=sql["03_efeito"].iloc[0],
+        efeito=efeito,
         cuped_sql=sql["04_cuped"].iloc[0],
         tabela_segmentos=relatorio.tabela(segmentos[COLUNAS_DA_TABELA], casas=3),
     )
@@ -42,25 +47,23 @@ def rodar(con: duckdb.DuckDBPyConnection, reports: Path) -> dict:
     return resumo
 
 
-def resumir(sql: dict[str, pd.DataFrame], perfil: pd.DataFrame, segmentos: pd.DataFrame) -> dict:
-    efeito = sql["03_efeito"].iloc[0]
+def resumir(
+    efeito: pd.Series, balanco: pd.DataFrame, perfil: pd.DataFrame, segmentos: pd.DataFrame
+) -> dict:
     n_t, n_c = int(efeito["n_t"]), int(efeito["n_c"])
-    boot_inf, boot_sup = stats.bootstrap_diferenca(perfil["target"], perfil["treatment_flg"], 5000)
-    mde_pp = stats.efeito_minimo_detectavel(efeito["taxa_c"], n_t, n_c) * stats.EM_PP
-    por_braco_num_decil = (n_t + n_c) // 20
-    mde_decil = stats.efeito_minimo_detectavel(
-        efeito["taxa_c"], por_braco_num_decil, por_braco_num_decil
+    boot_inf, boot_sup = stats.bootstrap_diferenca(
+        perfil["target"], perfil["treatment_flg"], REPS_DO_BOOTSTRAP_DO_EFEITO
     )
+    mde_pp, mde_decil_pp = _mde(efeito)
     bruto, cuped = cuped_por_regressao(perfil)
     reducao_variancia = stats.reducao_variancia(bruto, cuped)
-    ticket = segmentos[segmentos["segmento"] == "decil_ticket"].set_index("nivel")["efeito_pp"]
     return {
         "n_t": n_t,
         "n_c": n_c,
         "prop_tratamento": n_t / (n_t + n_c),
         "p_srm": stats.srm(n_t, n_c)[1],
-        "n_variaveis_balanco": len(sql["02_balanco"]),
-        "max_abs_smd": sql["02_balanco"]["smd"].abs().max(),
+        "n_variaveis_balanco": len(balanco),
+        "max_abs_smd": balanco["smd"].abs().max(),
         "efeito_pp": efeito["efeito_pp"],
         "ic_inf_pp": efeito["ic_inf_pp"],
         "ic_sup_pp": efeito["ic_sup_pp"],
@@ -69,23 +72,40 @@ def resumir(sql: dict[str, pd.DataFrame], perfil: pd.DataFrame, segmentos: pd.Da
         "p_valor": 2 * st.norm.sf(abs(efeito["z"])),
         "compraria_sem_campanha": efeito["taxa_c"] / efeito["taxa_t"],
         "mde_pp": mde_pp,
-        "mde_decil_pp": mde_decil * stats.EM_PP,
+        "mde_decil_pp": mde_decil_pp,
         "efeito_em_mdes": efeito["efeito_pp"] / mde_pp,
         "n_covariaveis": len(COVARIAVEIS_CUPED),
         "cuped": cuped,
         "cuped_reducao_variancia": reducao_variancia,
         "cuped_reducao_ic": stats.reducao_largura(bruto, cuped),
         "clientes_extras_equivalentes": 1 / (1 - reducao_variancia) - 1,
-        "ticket_min_pp": ticket.min(),
-        "ticket_min_nivel": ticket.idxmin(),
-        "ticket_max_pp": ticket.max(),
-        "ticket_max_nivel": ticket.idxmax(),
+        **_extremos_do_ticket(segmentos),
         "segmentos_significativos": int(segmentos["significativo_bh_5pct"].sum()),
         "segmentos_total": len(segmentos),
         "gasto": diferenca_entre_niveis(segmentos, "decil_gasto", "D01", "D10"),
         "recencia": diferenca_entre_niveis(
             segmentos, "quartil_recencia", "Q4 (1 = mais recente)", "Q1 (1 = mais recente)"
         ),
+    }
+
+
+def _mde(efeito: pd.Series) -> tuple[float, float]:
+    n_t, n_c = int(efeito["n_t"]), int(efeito["n_c"])
+    por_braco_no_decil = (n_t + n_c) // (DECIS * BRACOS)
+    return (
+        stats.efeito_minimo_detectavel(efeito["taxa_c"], n_t, n_c) * stats.EM_PP,
+        stats.efeito_minimo_detectavel(efeito["taxa_c"], por_braco_no_decil, por_braco_no_decil)
+        * stats.EM_PP,
+    )
+
+
+def _extremos_do_ticket(segmentos: pd.DataFrame) -> dict:
+    ticket = segmentos[segmentos["segmento"] == "decil_ticket"].set_index("nivel")["efeito_pp"]
+    return {
+        "ticket_min_pp": ticket.min(),
+        "ticket_min_nivel": ticket.idxmin(),
+        "ticket_max_pp": ticket.max(),
+        "ticket_max_nivel": ticket.idxmax(),
     }
 
 
@@ -126,39 +146,56 @@ def diferenca_entre_niveis(
     return stats.efeito_de(a["efeito_pp"] - b["efeito_pp"], float(np.hypot(a["ep_pp"], b["ep_pp"])))
 
 
+def limites_do_eixo(
+    paineis: dict[str, pd.DataFrame], efeito_medio_pp: float
+) -> tuple[float, float]:
+    niveis = pd.concat(paineis.values())
+    inferior = min(0.0, niveis["ic_inf_pp"].min(), efeito_medio_pp)
+    superior = max(niveis["ic_sup_pp"].max(), efeito_medio_pp)
+    folga = FOLGA_DO_EIXO * (superior - inferior)
+    return inferior - folga, superior + folga
+
+
+def _desenhar_painel(
+    ax, titulo: str, niveis: pd.DataFrame, efeito_medio_pp: float, limites: tuple[float, float]
+) -> None:
+    posicoes = np.arange(len(niveis))
+    graficos.estilizar(ax, grade="x")
+    ax.axvline(0, color=graficos.TEXTO_SECUNDARIO, lw=1)
+    ax.axvline(efeito_medio_pp, color=graficos.TEXTO_SECUNDARIO, lw=1, ls=graficos.TRACEJADO)
+    ax.hlines(posicoes, niveis["ic_inf_pp"], niveis["ic_sup_pp"], color=graficos.AZUL, lw=2)
+    ax.plot(
+        niveis["efeito_pp"],
+        posicoes,
+        "o",
+        color=graficos.AZUL,
+        ms=8,
+        mec=graficos.SUPERFICIE,
+        mew=2,
+    )
+    ax.set_yticks(posicoes, niveis["nivel"].str.split().str[0])
+    ax.set_title(titulo, loc="left", color=graficos.TEXTO, fontsize=10.5, pad=6)
+    ax.set_xlim(*limites)
+
+
 def grafico_segmentos(segmentos: pd.DataFrame, efeito_medio_pp: float, destino: Path) -> None:
     paineis = {
         titulo: segmentos[segmentos["segmento"] == nome].sort_values("nivel", ascending=False)
         for nome, titulo in PAINEIS.items()
     }
+    limites = limites_do_eixo(paineis, efeito_medio_pp)
     fig = graficos.nova_figura(8, 9.5)
     alturas = [len(niveis) for niveis in paineis.values()]
     eixos = fig.subplots(len(paineis), 1, gridspec_kw={"height_ratios": alturas})
     for ax, (titulo, niveis) in zip(eixos, paineis.items(), strict=True):
-        posicoes = np.arange(len(niveis))
-        graficos.estilizar(ax, grade="x")
-        ax.axvline(0, color=graficos.TEXTO_SECUNDARIO, lw=1)
-        ax.axvline(efeito_medio_pp, color=graficos.TEXTO_SECUNDARIO, lw=1, ls=graficos.TRACEJADO)
-        ax.hlines(posicoes, niveis["ic_inf_pp"], niveis["ic_sup_pp"], color=graficos.AZUL, lw=2)
-        ax.plot(
-            niveis["efeito_pp"],
-            posicoes,
-            "o",
-            color=graficos.AZUL,
-            ms=8,
-            mec=graficos.SUPERFICIE,
-            mew=2,
-        )
-        ax.set_yticks(posicoes, niveis["nivel"].str.split().str[0])
-        ax.set_title(titulo, loc="left", color=graficos.TEXTO, fontsize=10.5, pad=6)
-        ax.set_xlim(-1.5, 10)
+        _desenhar_painel(ax, titulo, niveis, efeito_medio_pp, limites)
     graficos.rotular_eixos(eixos[-1], "Efeito da campanha na taxa de compra (p.p.), com IC 95%")
     n_clientes = int(paineis[PAINEIS["decil_gasto"]][["n_t", "n_c"]].to_numpy().sum())
     graficos.titular(
         fig,
-        "A campanha rende mais em quem gasta menos e comprou há mais tempo",
+        "Efeito da campanha por segmento",
         f"Linha tracejada: efeito médio de {efeito_medio_pp:+.1f} p.p. "
-        f"Linha sólida: efeito zero. {n_clientes:,} clientes.".replace(",", "."),
+        f"Linha sólida: efeito zero. {relatorio.milhar(n_clientes)} clientes.",
         espaco_topo=0.94,
     )
     graficos.salvar(fig, destino)

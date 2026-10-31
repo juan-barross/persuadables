@@ -10,6 +10,8 @@ from persuadables import run_sql
 from persuadables.amostra import CORTE
 
 CORTE_SQL = f"TIMESTAMP '{CORTE}'"
+ARQUIVOS_QUE_LEEM_COMPRAS = {"01_transacoes.sql", "06_diversidade.sql"}
+PASTA_DO_PERFIL = run_sql.SQL / "10_perfil_cliente"
 
 
 def perfil_de(parquet: Path) -> pd.DataFrame:
@@ -26,11 +28,18 @@ def sobrescrever_com_consulta(parquet: Path, tabela: str, consulta: str) -> None
     provisorio.replace(arquivo)
 
 
-def test_amostra_tem_futuro_plantado(amostra_base: Path) -> None:
+def test_amostra_tem_compras_depois_do_corte(amostra_base: Path) -> None:
     compras = pd.read_parquet(amostra_base / "purchases.parquet")
-    clientes = pd.read_parquet(amostra_base / "clients.parquet")
     assert (compras["transaction_datetime"] >= CORTE).sum() > 100
+
+
+def test_amostra_tem_compra_no_instante_do_corte(amostra_base: Path) -> None:
+    compras = pd.read_parquet(amostra_base / "purchases.parquet")
     assert (compras["transaction_datetime"] == CORTE).any()
+
+
+def test_amostra_tem_resgate_depois_do_corte(amostra_base: Path) -> None:
+    clientes = pd.read_parquet(amostra_base / "clients.parquet")
     assert (clientes["first_redeem_date"] >= CORTE).sum() > 10
 
 
@@ -44,7 +53,7 @@ def test_apagar_o_futuro_nao_muda_o_perfil(amostra_copia: Path) -> None:
     assert_frame_equal(antes, perfil_de(amostra_copia))
 
 
-def test_mexer_no_futuro_nao_muda_o_perfil(amostra_copia: Path) -> None:
+def test_mexer_nas_compras_do_futuro_nao_muda_o_perfil(amostra_copia: Path) -> None:
     antes = perfil_de(amostra_copia)
     sobrescrever_com_consulta(
         amostra_copia,
@@ -59,6 +68,11 @@ def test_mexer_no_futuro_nao_muda_o_perfil(amostra_copia: Path) -> None:
         FROM {{tabela}}
         """,
     )
+    assert_frame_equal(antes, perfil_de(amostra_copia))
+
+
+def test_mexer_nos_resgates_do_futuro_nao_muda_o_perfil(amostra_copia: Path) -> None:
+    antes = perfil_de(amostra_copia)
     sobrescrever_com_consulta(
         amostra_copia,
         "clients",
@@ -93,10 +107,22 @@ def test_uma_linha_por_cliente_do_experimento(amostra_base: Path) -> None:
     assert set(perfil["client_id"]) == set(experimento["client_id"])
 
 
-@pytest.mark.parametrize(
-    "arquivo", sorted((run_sql.SQL / "10_perfil_cliente").glob("*.sql")), ids=lambda f: f.name
-)
-def test_todo_sql_que_le_compras_filtra_pelo_corte(arquivo: Path) -> None:
-    texto = arquivo.read_text(encoding="utf-8")
-    if re.search(r"\bFROM\s+purchases\b", texto, re.IGNORECASE):
-        assert "getvariable('data_de_corte')" in texto.lower()
+def test_decil_e_funcao_da_variavel(amostra_base: Path) -> None:
+    perfil = perfil_de(amostra_base)
+    decis_por_valor = perfil.groupby("n_transacoes")["decil_frequencia"].nunique()
+    assert (decis_por_valor == 1).all()
+
+
+def test_so_os_sql_de_transacoes_e_diversidade_leem_compras() -> None:
+    leem_compras = {
+        arquivo.name
+        for arquivo in PASTA_DO_PERFIL.glob("*.sql")
+        if re.search(r"\bFROM\s+purchases\b", arquivo.read_text(encoding="utf-8"), re.IGNORECASE)
+    }
+    assert leem_compras == ARQUIVOS_QUE_LEEM_COMPRAS
+
+
+@pytest.mark.parametrize("nome", sorted(ARQUIVOS_QUE_LEEM_COMPRAS))
+def test_sql_que_le_compras_filtra_pelo_corte(nome: str) -> None:
+    texto = (PASTA_DO_PERFIL / nome).read_text(encoding="utf-8")
+    assert "getvariable('data_de_corte')" in texto.lower()

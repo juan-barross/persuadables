@@ -21,7 +21,7 @@ WITH longo AS (
 theta AS (
     SELECT
         covariavel,
-        COVAR_SAMP(target, x) / VAR_SAMP(x) AS theta,
+        COVAR_SAMP(target, x) / NULLIF(VAR_SAMP(x), 0) AS theta,
         CORR(target, x) AS rho,
         AVG(x) AS media_x
     FROM longo
@@ -66,12 +66,12 @@ SELECT
     t.theta,
     t.rho,
     t.rho * t.rho AS rho2,
-    1 - POW(b.ep_aj / b.ep_bruto, 2) AS reducao_variancia,
-    1 - b.ep_aj / b.ep_bruto AS reducao_largura_ic,
+    1 - POW(b.ep_aj / NULLIF(b.ep_bruto, 0), 2) AS reducao_variancia,
+    1 - b.ep_aj / NULLIF(b.ep_bruto, 0) AS reducao_largura_ic,
     b.dif_bruta * 100 AS efeito_bruto_pp,
     b.dif_aj * 100 AS efeito_cuped_pp,
-    (b.dif_aj - 1.959964 * b.ep_aj) * 100 AS ic_inf_cuped_pp,
-    (b.dif_aj + 1.959964 * b.ep_aj) * 100 AS ic_sup_cuped_pp
+    (b.dif_aj - GETVARIABLE('z_95') * b.ep_aj) * 100 AS ic_inf_cuped_pp,
+    (b.dif_aj + GETVARIABLE('z_95') * b.ep_aj) * 100 AS ic_sup_cuped_pp
 FROM por_braco AS b
 INNER JOIN theta AS t ON b.covariavel = t.covariavel
 ORDER BY reducao_variancia DESC;

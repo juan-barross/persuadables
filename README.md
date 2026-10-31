@@ -13,20 +13,32 @@ A taxa de compra foi de 60,3% para 63,7% (+3,3 p.p., IC 95% de 2,9 a 3,7). Quase
 que comprou depois da mensagem teria comprado sem ela.
 
 Quem mais reage é quem gastava pouco e estava há mais tempo sem comprar: +7,2 p.p. no decil de
-menor gasto, cerca de 1 p.p. no de maior. O modelo de propensão faz o contrário e coloca no topo
-quem compra mais de 95% das vezes sem campanha. Nos 30% que ele escolhe o efeito cai para
-1,9 p.p., abaixo de mandar ao acaso. O S-learner acha 5,4 p.p. nos seus 30%, e ali estão 48% dos
+menor gasto, +1,5 p.p. no de maior. O modelo de propensão faz o contrário e coloca no topo
+quem compra 95% das vezes sem campanha. Nos 30% que ele escolhe o efeito cai para
+1,6 p.p., abaixo de mandar ao acaso. O S-learner acha 5,9 p.p. nos seus 30%, e ali estão 53% dos
 compradores incrementais.
 
-Com ₽ 3 por contato e margem de 20%, mandar por uplift para 15% da base rende ₽ 160 mil de lucro
-incremental (IC de 84 a 232 mil). Mandar para todo mundo rende ₽ 59 mil com quase sete vezes
-mais contatos. Escrevi a recomendação para o CRM no [memorando](docs/memorando.md), e o
-simulador em Streamlit refaz a conta se você mudar custo e margem.
+O S-learner tem AUUC de 0,017 (IC 95% de 0,007 a 0,028). Contra o X-learner (0,012) e contra o
+class transformation (0,010) o bootstrap pareado dá empate: os ICs da diferença cobrem zero.
+Contra o T-learner e a propensão a diferença é clara.
+
+Com ₽ 3 por contato e margem de 20%, a fração de envio escolhida na validação foi 55% da base
+(45% a 55% têm lucro de validação de pelo menos 90% do melhor). No teste, essa fração rende
+₽ 122 mil de lucro incremental (IC de −14 a 246 mil). Mandar para todo mundo rende ₽ 61 mil
+(IC de −123 a 262 mil) com o dobro dos contatos. A diferença pareada entre as duas é de
++₽ 61 mil, com IC de −54 a 181 mil: o teste não separa uma estratégia da outra. O valor de um
+comprador incremental muda com a fração, porque quem tem maior uplift tem ticket menor:
+ticket médio de ₽ 370 nos 15% de maior uplift contra ₽ 496 na base. Com contato a partir de ₽ 6
+a vantagem do uplift é clara, e com ₽ 1 por contato mandar para todos ganha no ponto estimado. A
+sensibilidade completa está em [`decisao.md`](reports/decisao.md). Escrevi a recomendação para o
+CRM no [memorando](docs/memorando.md), e o simulador em Streamlit refaz a conta se você mudar
+custo, margem e compras por comprador.
 
 Também tem um agente que responde perguntas do gerente lendo os relatórios e chamando a conta de
 lucro. Rodei num modelo gratuito (Nemotron 3 Ultra, pela OpenRouter) e ele acertou 9 de 10
 perguntas com resposta conhecida. Errou a que exige comparar 20 orçamentos
-([`reports/agente.md`](reports/agente.md)).
+([`reports/agente.md`](reports/agente.md)). Essa avaliação é anterior à troca da escolha de
+fração para a validação e ao ticket por fração, então vale refazer com `avaliar-agente`.
 
 ## Rodar
 
@@ -71,13 +83,13 @@ uv run --env-file .env persuadables perguntar "Qual o lucro mandando por uplift 
 
 As escolhas de projeto ficaram anotadas em [`docs/adr`](docs/adr).
 
-| Modelo (teste, 40 mil clientes) | AUUC | Qini | Efeito nos 30% de maior score | Incrementais nos 30% |
+| Modelo (teste, 40 mil clientes) | AUUC (IC 95%) | Qini | Efeito nos 30% de maior score | Incrementais nos 30% |
 |---|---:|---:|---:|---:|
-| S-learner | 0,015 | 0,009 | +5,4 p.p. | 48% |
-| X-learner | 0,014 | 0,009 | +5,3 p.p. | 47% |
-| T-learner | 0,010 | 0,006 | +4,9 p.p. | 44% |
-| Class transformation | 0,007 | 0,004 | +4,3 p.p. | 39% |
-| Propensão | -0,007 | -0,005 | +1,9 p.p. | 17% |
+| S-learner | 0,017 (0,007 a 0,028) | 0,011 | +5,9 p.p. | 53% |
+| X-learner | 0,012 (0,003 a 0,023) | 0,008 | +5,6 p.p. | 50% |
+| Class transformation | 0,010 (0,001 a 0,020) | 0,007 | +4,6 p.p. | 41% |
+| T-learner | 0,008 (-0,002 a 0,018) | 0,005 | +3,9 p.p. | 35% |
+| Propensão | -0,007 (-0,016 a 0,003) | -0,004 | +1,6 p.p. | 14% |
 
 ![Curva Qini](reports/figuras/curva_qini.png)
 
@@ -109,7 +121,7 @@ a partir do CSV salvo.
 
 ## Testes
 
-`uv run pytest` roda 63 testes. O que mais me importa é o de vazamento: apagar ou alterar tudo
+`uv run pytest` roda 163 testes. O que mais me importa é o de vazamento: apagar ou alterar tudo
 depois da data de corte não pode mudar o perfil, numa amostra com compras plantadas no futuro e
 uma exatamente no instante do corte. A estatística é conferida contra statsmodels e simulação, o
 SQL da Criteo contra Python, e o pipeline inteiro roda na amostra sem perder linhas e achando o

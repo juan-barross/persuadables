@@ -11,6 +11,7 @@ DIAS_DE_HISTORICO = (CORTE - INICIO).days
 SEMENTE = 7
 
 FRACAO_NO_EXPERIMENTO = 0.6
+DIAS_PARA_INATIVO = 30
 FRACAO_QUE_PAROU_DE_COMPRAR = 0.25
 FRACAO_QUE_JA_RESGATOU = 0.7
 TAXA_DE_COMPRA_BASE = 0.55
@@ -142,7 +143,7 @@ def _experimento(
     participantes = ids[: int(len(ids) * FRACAO_NO_EXPERIMENTO)]
     tratado = rng.integers(0, 2, len(participantes))
     dias_sem_comprar = (CORTE - ultima_compra.loc[participantes]).dt.days.to_numpy()
-    inativo = dias_sem_comprar > 30
+    inativo = dias_sem_comprar > DIAS_PARA_INATIVO
     chance_de_comprar = (
         TAXA_DE_COMPRA_BASE
         - QUEDA_NOS_INATIVOS * inativo

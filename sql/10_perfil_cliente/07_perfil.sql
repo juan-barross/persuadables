@@ -45,14 +45,47 @@ WITH base AS (
 )
 
 SELECT
-    *,
-    NTILE(10) OVER (ORDER BY gasto_total, client_id) AS decil_gasto,
-    NTILE(10) OVER (ORDER BY n_transacoes, client_id) AS decil_frequencia,
-    NTILE(10) OVER (ORDER BY ticket_medio NULLS FIRST, client_id) AS decil_ticket,
+    client_id,
+    treatment_flg,
+    target,
+    n_transacoes,
+    dias_desde_ultima,
+    dias_desde_primeira,
+    intervalo_medio_dias,
+    intervalo_desvio_dias,
+    n_transacoes_30d,
+    dias_com_compra,
+    gasto_total,
+    ticket_medio,
+    ticket_mediano,
+    ticket_maximo,
+    itens_por_transacao,
+    gasto_30d,
+    gasto_60d,
+    gasto_90d,
+    gasto_mes_0,
+    gasto_mes_1,
+    variacao_ultimo_mes,
+    media_movel_3m_anterior,
+    razao_ultimo_vs_media,
+    pontos_recebidos,
+    pontos_gastos,
+    prop_transacoes_com_resgate,
+    ja_resgatou,
+    dias_desde_emissao,
+    dias_ate_primeiro_resgate,
+    idade,
+    genero_f,
+    genero_desconhecido,
+    lojas_distintas,
+    prop_loja_principal,
+    produtos_distintos,
+    CEIL(CUME_DIST() OVER (ORDER BY gasto_total) * 10)::INT AS decil_gasto,
+    CEIL(CUME_DIST() OVER (ORDER BY n_transacoes) * 10)::INT AS decil_frequencia,
+    CEIL(CUME_DIST() OVER (ORDER BY ticket_medio NULLS FIRST) * 10)::INT AS decil_ticket,
     CASE WHEN dias_desde_ultima > 14 OR dias_desde_ultima IS NULL THEN 1 ELSE 0 END
         AS inativo_14d
-FROM base
-ORDER BY client_id;
+FROM base;
 
 SELECT
     (SELECT COUNT(*) FROM uplift_train) AS clientes_experimento,

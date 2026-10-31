@@ -61,9 +61,9 @@ gasto pós-campanha precisa ser coletado como métrica de proteção definida an
 da correção de Benjamini-Hochberg (q < 5%). O mais útil é onde o efeito **muda**:
 
 - **Gasto:** decil que menos gasta vs. decil que mais gasta: +5.7 p.p.
-  (IC [4.1; 7.4], p = 7.1e-12).
-- **Recência:** quartil que comprou há mais tempo vs. o mais recente: +1.7 p.p.
-  (IC [0.6; 2.8], p = 2.1e-03).
+  (IC [4.1; 7.4], p = 7.3e-12).
+- **Recência:** quartil que comprou há mais tempo vs. o mais recente: +1.8 p.p.
+  (IC [0.7; 2.9], p = 1.4e-03).
 
 Todo cliente do experimento comprou nos 23 dias anteriores ao corte, então não existe o
 segmento "inativo há mais de 30 dias"; o recorte de recência usa 14 dias e quartis.
@@ -72,41 +72,41 @@ segmento "inativo há mais de 30 dias"; o recorte de recência usa 14 dias e qua
 
 | segmento | nivel | n_t | n_c | efeito_pp | ic_inf_pp | ic_sup_pp | q_bh |
 |---|---|---|---|---|---|---|---|
-| decil_frequencia | D01 | 9,839 | 10,165 | 4.233 | 3.011 | 5.455 | 0 |
-| decil_frequencia | D02 | 10,104 | 9,900 | 4.565 | 3.229 | 5.901 | 0 |
-| decil_frequencia | D03 | 9,964 | 10,040 | 4.384 | 3.005 | 5.762 | 0 |
-| decil_frequencia | D04 | 9,976 | 10,028 | 4.613 | 3.231 | 5.996 | 0 |
-| decil_frequencia | D05 | 9,969 | 10,035 | 3.834 | 2.476 | 5.192 | 0 |
-| decil_frequencia | D06 | 9,924 | 10,080 | 2.658 | 1.352 | 3.965 | 0 |
-| decil_frequencia | D07 | 9,998 | 10,006 | 2.998 | 1.776 | 4.221 | 0 |
-| decil_frequencia | D08 | 10,094 | 9,910 | 1.591 | 0.479 | 2.704 | 0.006 |
-| decil_frequencia | D09 | 10,056 | 9,948 | 1.841 | 0.88 | 2.802 | 0 |
-| decil_frequencia | D10 | 10,057 | 9,946 | 0.831 | 0.108 | 1.555 | 0.026 |
-| decil_gasto | D01 | 9,903 | 10,101 | 7.219 | 5.926 | 8.512 | 0 |
+| decil_frequencia | D01 | 7,753 | 7,978 | 4.391 | 3.038 | 5.744 | 0 |
+| decil_frequencia | D02 | 11,039 | 10,993 | 4.463 | 3.2 | 5.726 | 0 |
+| decil_frequencia | D03 | 7,812 | 7,740 | 4 | 2.445 | 5.555 | 0 |
+| decil_frequencia | D04 | 11,294 | 11,401 | 4.57 | 3.27 | 5.869 | 0 |
+| decil_frequencia | D05 | 9,848 | 9,893 | 4.511 | 3.137 | 5.885 | 0 |
+| decil_frequencia | D06 | 10,771 | 10,943 | 2.807 | 1.543 | 4.07 | 0 |
+| decil_frequencia | D07 | 10,724 | 10,822 | 2.586 | 1.402 | 3.77 | 0 |
+| decil_frequencia | D08 | 9,503 | 9,319 | 1.894 | 0.735 | 3.052 | 0.002 |
+| decil_frequencia | D09 | 11,087 | 10,916 | 1.977 | 1.051 | 2.903 | 0 |
+| decil_frequencia | D10 | 10,150 | 10,053 | 0.764 | 0.043 | 1.484 | 0.039 |
+| decil_gasto | D01 | 9,903 | 10,100 | 7.216 | 5.923 | 8.51 | 0 |
 | decil_gasto | D02 | 9,999 | 10,005 | 3.885 | 2.514 | 5.256 | 0 |
 | decil_gasto | D03 | 9,887 | 10,117 | 3.674 | 2.289 | 5.059 | 0 |
-| decil_gasto | D04 | 10,070 | 9,934 | 3.847 | 2.473 | 5.222 | 0 |
-| decil_gasto | D05 | 9,914 | 10,090 | 3.406 | 2.059 | 4.752 | 0 |
-| decil_gasto | D06 | 9,983 | 10,021 | 3.663 | 2.36 | 4.967 | 0 |
-| decil_gasto | D07 | 10,058 | 9,946 | 2.324 | 1.067 | 3.581 | 0 |
-| decil_gasto | D08 | 10,049 | 9,955 | 1.383 | 0.186 | 2.579 | 0.026 |
-| decil_gasto | D09 | 10,022 | 9,982 | 0.841 | -0.275 | 1.958 | 0.14 |
-| decil_gasto | D10 | 10,096 | 9,907 | 1.486 | 0.479 | 2.493 | 0.005 |
-| decil_ticket | D01 | 10,020 | 9,984 | 6.34 | 5.033 | 7.646 | 0 |
-| decil_ticket | D02 | 9,978 | 10,026 | 4.55 | 3.268 | 5.831 | 0 |
-| decil_ticket | D03 | 10,002 | 10,002 | 3.559 | 2.262 | 4.856 | 0 |
-| decil_ticket | D04 | 10,060 | 9,944 | 3.135 | 1.822 | 4.449 | 0 |
-| decil_ticket | D05 | 9,912 | 10,092 | 2.795 | 1.462 | 4.127 | 0 |
-| decil_ticket | D06 | 10,004 | 10,000 | 3.595 | 2.247 | 4.943 | 0 |
-| decil_ticket | D07 | 9,878 | 10,126 | 1.798 | 0.439 | 3.158 | 0.011 |
+| decil_gasto | D04 | 10,066 | 9,932 | 3.86 | 2.485 | 5.235 | 0 |
+| decil_gasto | D05 | 9,916 | 10,093 | 3.401 | 2.055 | 4.747 | 0 |
+| decil_gasto | D06 | 9,984 | 10,021 | 3.656 | 2.353 | 4.96 | 0 |
+| decil_gasto | D07 | 10,057 | 9,946 | 2.341 | 1.084 | 3.598 | 0 |
+| decil_gasto | D08 | 10,051 | 9,954 | 1.36 | 0.164 | 2.556 | 0.028 |
+| decil_gasto | D09 | 10,021 | 9,983 | 0.847 | -0.269 | 1.964 | 0.137 |
+| decil_gasto | D10 | 10,097 | 9,907 | 1.487 | 0.48 | 2.494 | 0.004 |
+| decil_ticket | D01 | 10,019 | 9,984 | 6.337 | 5.03 | 7.643 | 0 |
+| decil_ticket | D02 | 9,978 | 10,026 | 4.56 | 3.278 | 5.841 | 0 |
+| decil_ticket | D03 | 10,002 | 10,001 | 3.553 | 2.256 | 4.85 | 0 |
+| decil_ticket | D04 | 10,061 | 9,944 | 3.139 | 1.825 | 4.452 | 0 |
+| decil_ticket | D05 | 9,911 | 10,093 | 2.787 | 1.455 | 4.12 | 0 |
+| decil_ticket | D06 | 10,004 | 10,000 | 3.605 | 2.257 | 4.953 | 0 |
+| decil_ticket | D07 | 9,878 | 10,126 | 1.788 | 0.428 | 3.148 | 0.011 |
 | decil_ticket | D08 | 10,065 | 9,939 | 2.448 | 1.078 | 3.819 | 0.001 |
-| decil_ticket | D09 | 9,966 | 10,038 | 1.539 | 0.162 | 2.916 | 0.029 |
-| decil_ticket | D10 | 10,096 | 9,907 | 3.582 | 2.201 | 4.963 | 0 |
+| decil_ticket | D09 | 9,966 | 10,038 | 1.549 | 0.172 | 2.926 | 0.029 |
+| decil_ticket | D10 | 10,097 | 9,907 | 3.576 | 2.195 | 4.957 | 0 |
 | fidelidade | já resgatou pontos | 80,053 | 79,840 | 3.136 | 2.669 | 3.604 | 0 |
 | fidelidade | nunca resgatou | 19,928 | 20,218 | 3.859 | 2.881 | 4.836 | 0 |
-| quartil_recencia | Q1 (1 = mais recente) | 25,015 | 24,995 | 2.438 | 1.761 | 3.115 | 0 |
-| quartil_recencia | Q2 (1 = mais recente) | 24,933 | 25,077 | 2.737 | 1.944 | 3.531 | 0 |
-| quartil_recencia | Q3 (1 = mais recente) | 25,109 | 24,901 | 3.924 | 3.052 | 4.796 | 0 |
-| quartil_recencia | Q4 (1 = mais recente) | 24,924 | 25,085 | 4.151 | 3.292 | 5.01 | 0 |
+| quartil_recencia | Q1 (1 = mais recente) | 24,378 | 24,320 | 2.376 | 1.692 | 3.06 | 0 |
+| quartil_recencia | Q2 (1 = mais recente) | 25,465 | 25,655 | 2.741 | 1.957 | 3.524 | 0 |
+| quartil_recencia | Q3 (1 = mais recente) | 25,137 | 24,923 | 3.942 | 3.071 | 4.814 | 0 |
+| quartil_recencia | Q4 (1 = mais recente) | 25,001 | 25,160 | 4.167 | 3.309 | 5.025 | 0 |
 | recencia_14d | comprou nos últimos 14 dias | 86,671 | 86,771 | 3.266 | 2.82 | 3.711 | 0 |
 | recencia_14d | sem comprar há mais de 14 dias | 13,310 | 13,287 | 3.772 | 2.616 | 4.928 | 0 |

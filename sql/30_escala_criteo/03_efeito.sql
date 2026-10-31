@@ -17,7 +17,11 @@ bracos AS (
 
 efeito AS (
     SELECT
-        *,
+        desfecho,
+        n_t,
+        n_c,
+        taxa_t,
+        taxa_c,
         taxa_t - taxa_c AS dif,
         SQRT(taxa_t * (1 - taxa_t) / n_t + taxa_c * (1 - taxa_c) / n_c) AS ep
     FROM bracos
@@ -28,9 +32,9 @@ SELECT
     taxa_t,
     taxa_c,
     dif * 100 AS efeito_pp,
-    (dif - 1.959964 * ep) * 100 AS ic_inf_pp,
-    (dif + 1.959964 * ep) * 100 AS ic_sup_pp,
-    dif / taxa_c * 100 AS efeito_relativo_pct,
-    dif / ep AS z
+    (dif - GETVARIABLE('z_95') * ep) * 100 AS ic_inf_pp,
+    (dif + GETVARIABLE('z_95') * ep) * 100 AS ic_sup_pp,
+    dif / NULLIF(taxa_c, 0) * 100 AS efeito_relativo_pct,
+    dif / NULLIF(ep, 0) AS z
 FROM efeito
 ORDER BY desfecho DESC;

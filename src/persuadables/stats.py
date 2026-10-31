@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -7,6 +8,7 @@ ALPHA = 0.05
 PODER = 0.8
 SEMENTE = 42
 EM_PP = 100
+REPS_DO_BOOTSTRAP = 500
 
 
 @dataclass(frozen=True)
@@ -20,14 +22,6 @@ class Efeito:
     @property
     def largura(self) -> float:
         return self.ic_sup - self.ic_inf
-
-
-@dataclass(frozen=True)
-class Cuped:
-    theta: float
-    correlacao: float
-    efeito_bruto: Efeito
-    efeito_ajustado: Efeito
 
 
 def z_critico() -> float:
@@ -58,14 +52,6 @@ def diferenca_proporcoes(compras_t: int, n_t: int, compras_c: int, n_c: int) -> 
     return efeito_de(taxa_t - taxa_c, float(erro_padrao))
 
 
-def diferenca_medias(y: np.ndarray, tratado: np.ndarray) -> Efeito:
-    y = np.asarray(y, float)
-    tratado = np.asarray(tratado).astype(bool)
-    y_t, y_c = y[tratado], y[~tratado]
-    erro_padrao = np.sqrt(y_t.var(ddof=1) / len(y_t) + y_c.var(ddof=1) / len(y_c))
-    return efeito_de(float(y_t.mean() - y_c.mean()), float(erro_padrao))
-
-
 def bootstrap_diferenca(
     y: np.ndarray, tratado: np.ndarray, reps: int = 2000
 ) -> tuple[float, float]:
@@ -75,25 +61,26 @@ def bootstrap_diferenca(
     diferencas = _medias_reamostradas(y[tratado], reps, rng) - _medias_reamostradas(
         y[~tratado], reps, rng
     )
-    return float(np.quantile(diferencas, ALPHA / 2)), float(np.quantile(diferencas, 1 - ALPHA / 2))
+    inferior, superior = intervalo_percentil(diferencas)
+    return float(inferior), float(superior)
+
+
+def intervalo_percentil(amostras: np.ndarray, axis: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    inferior, superior = np.nanquantile(amostras, [ALPHA / 2, 1 - ALPHA / 2], axis=axis)
+    return inferior, superior
+
+
+def reamostras_por_braco(tratado: np.ndarray, reps: int) -> Iterator[np.ndarray]:
+    rng = np.random.default_rng(SEMENTE)
+    indices_t, indices_c = np.flatnonzero(tratado), np.flatnonzero(~tratado)
+    for _ in range(reps):
+        yield np.r_[rng.choice(indices_t, len(indices_t)), rng.choice(indices_c, len(indices_c))]
 
 
 def _medias_reamostradas(y: np.ndarray, reps: int, rng: np.random.Generator) -> np.ndarray:
     if np.isin(y, (0.0, 1.0)).all():
         return rng.binomial(len(y), y.mean(), reps) / len(y)
     return np.array([rng.choice(y, len(y)).mean() for _ in range(reps)])
-
-
-def cuped(y: np.ndarray, x: np.ndarray, tratado: np.ndarray) -> Cuped:
-    y, x = np.asarray(y, float), np.asarray(x, float)
-    theta = float(np.cov(y, x, ddof=1)[0, 1] / x.var(ddof=1))
-    y_ajustado = y - theta * (x - x.mean())
-    return Cuped(
-        theta=theta,
-        correlacao=float(np.corrcoef(y, x)[0, 1]),
-        efeito_bruto=diferenca_medias(y, tratado),
-        efeito_ajustado=diferenca_medias(y_ajustado, tratado),
-    )
 
 
 def reducao_variancia(bruto: Efeito, ajustado: Efeito) -> float:

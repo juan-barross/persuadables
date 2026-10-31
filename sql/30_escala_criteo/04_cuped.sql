@@ -82,12 +82,12 @@ SELECT
     e.covariavel,
     j.theta,
     j.rho * j.rho AS rho2,
-    1 - POW(e.ep_aj / e.ep_bruto, 2) AS reducao_variancia,
-    1 - e.ep_aj / e.ep_bruto AS reducao_largura_ic,
+    1 - POW(e.ep_aj / NULLIF(e.ep_bruto, 0), 2) AS reducao_variancia,
+    1 - e.ep_aj / NULLIF(e.ep_bruto, 0) AS reducao_largura_ic,
     e.dif_bruta * 100 AS efeito_bruto_pp,
     e.dif_aj * 100 AS efeito_cuped_pp,
-    (e.dif_aj - 1.959964 * e.ep_aj) * 100 AS ic_inf_cuped_pp,
-    (e.dif_aj + 1.959964 * e.ep_aj) * 100 AS ic_sup_cuped_pp
+    (e.dif_aj - GETVARIABLE('z_95') * e.ep_aj) * 100 AS ic_inf_cuped_pp,
+    (e.dif_aj + GETVARIABLE('z_95') * e.ep_aj) * 100 AS ic_sup_cuped_pp
 FROM efeito AS e
 INNER JOIN juntos AS j ON e.covariavel = j.covariavel
 ORDER BY reducao_variancia DESC;

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,10 @@ MAX_LINHAS = 50
 TENTATIVAS = 8
 TOLERANCIA = 0.01
 DOLARES_POR_MILHAO = {"entrada": 4.0, "saida": 20.0}
+MEMORIA_DA_CONSULTA = "1GB"
+THREADS_DA_CONSULTA = 2
+SEGUNDOS_POR_CONSULTA = 10
+RESPOSTA_FINAL = re.compile(r"^RESPOSTA:\s*(-?\d+(?:\.\d+)?)\s*$", re.MULTILINE)
 TABELAS = {
     "efeito": "20_placar_experimento/03_efeito.csv",
     "segmentos": "20_placar_experimento/05_segmentos_bh.csv",
@@ -28,6 +33,21 @@ TABELAS = {
     "influenciados": "40_uplift/quem_e_influenciado.csv",
     "curvas": "50_decisao/curvas.csv",
 }
+COLUNAS_DO_LUCRO = [
+    "contatos",
+    "incrementais",
+    "inf",
+    "sup",
+    "ticket",
+    "custo",
+    "lucro",
+    "lucro_inf",
+    "lucro_sup",
+    "lucro_validacao",
+    "lucro_vs_todos",
+    "lucro_vs_todos_inf",
+    "lucro_vs_todos_sup",
+]
 SISTEMA = (
     "Você é analista de CRM e responde perguntas do gerente sobre um teste de campanha da X5 "
     "com 200 mil clientes sorteados. Use as ferramentas: `consultar` lê as tabelas de "
@@ -41,6 +61,7 @@ SISTEMA = (
 class Resposta:
     texto: str
     valor: float | None
+    stop_reason: str
     tokens_entrada: int
     tokens_saida: int
 
@@ -74,7 +95,9 @@ def ferramentas(reports: Path = REPORTS) -> list[dict]:
         ferramenta(
             "lucro",
             "Compradores incrementais e lucro de mandar a campanha para uma fração da base, "
-            "ordenada por uma estratégia. Frações de 0.05 a 1.0, de 0.05 em 0.05.",
+            "ordenada por uma estratégia. Frações de 0.05 a 1.0, de 0.05 em 0.05. "
+            "`lucro_validacao` é o lucro no conjunto de validação: a fração recomendada é a de "
+            "maior `lucro_validacao`. `lucro_vs_todos` é a diferença para mandar para todos.",
             estrategia={"type": "string", "enum": ["aleatório", "propensão", "uplift"]},
             fracao=numero,
             custo_por_contato=numero,
@@ -90,11 +113,18 @@ def consultar(sql: str, reports: Path = REPORTS) -> str:
     with duckdb.connect() as con:
         for nome, arquivo in TABELAS.items():
             con.execute(f"CREATE TABLE {nome} AS SELECT * FROM '{(reports / arquivo).as_posix()}'")
+        con.execute(f"SET memory_limit = '{MEMORIA_DA_CONSULTA}'")
+        con.execute(f"SET threads = {THREADS_DA_CONSULTA}")
         con.execute("SET enable_external_access = false")
+        con.execute("SET lock_configuration = true")
+        limite_de_tempo = threading.Timer(SEGUNDOS_POR_CONSULTA, con.interrupt)
+        limite_de_tempo.start()
         try:
             linhas = con.execute(comando).df().head(MAX_LINHAS)
         except duckdb.Error as erro:
             return f"erro: {erro}"
+        finally:
+            limite_de_tempo.cancel()
     return linhas.to_json(orient="records", force_ascii=False)
 
 
@@ -108,23 +138,25 @@ def lucro(
     )
     if not no_orcamento.any():
         return {"erro": "fração fora da grade de 0.05 a 1.0"}
-    valor = decisao.Premissas(custo_por_contato, margem).valor_por_comprador(
-        premissas["ticket_base"]
+    linha = decisao.financeiro(
+        curvas[no_orcamento], premissas["n_base"], decisao.Premissas(custo_por_contato, margem)
     )
-    linha = decisao.financeiro(curvas[no_orcamento], premissas["n_base"], valor, custo_por_contato)
-    colunas = ["contatos", "incrementais", "inf", "sup", "custo", "lucro", "lucro_inf", "lucro_sup"]
-    return {coluna: round(float(linha[coluna].iloc[0]), 2) for coluna in colunas}
+    return {coluna: round(float(linha[coluna].iloc[0]), 2) for coluna in COLUNAS_DO_LUCRO}
 
 
 def executar(nome: str, entrada: dict, reports: Path = REPORTS) -> str:
-    if nome == "consultar":
-        return consultar(entrada["sql"], reports)
-    return json.dumps(lucro(**entrada, reports=reports), ensure_ascii=False)
+    despacho = {
+        "consultar": lambda: consultar(entrada["sql"], reports),
+        "lucro": lambda: json.dumps(lucro(**entrada, reports=reports), ensure_ascii=False),
+    }
+    if nome not in despacho:
+        raise ValueError(f"ferramenta desconhecida: {nome}")
+    return despacho[nome]()
 
 
 def extrair_valor(texto: str) -> float | None:
-    achado = re.search(r"RESPOSTA:\s*(-?\d+(?:\.\d+)?)", texto)
-    return float(achado.group(1)) if achado else None
+    achados = RESPOSTA_FINAL.findall(texto)
+    return float(achados[-1]) if achados else None
 
 
 def cliente_padrao() -> anthropic.Anthropic:
@@ -133,6 +165,22 @@ def cliente_padrao() -> anthropic.Anthropic:
             base_url="https://openrouter.ai/api", auth_token=OPENROUTER, max_retries=TENTATIVAS
         )
     return anthropic.Anthropic(max_retries=TENTATIVAS)
+
+
+def _resultados_das_ferramentas(resposta, reports: Path) -> list[dict]:
+    return [
+        {
+            "type": "tool_result",
+            "tool_use_id": bloco.id,
+            "content": executar(bloco.name, bloco.input, reports),
+        }
+        for bloco in resposta.content
+        if bloco.type == "tool_use"
+    ]
+
+
+def _somar_uso(resposta, entrada: int, saida: int) -> tuple[int, int]:
+    return entrada + resposta.usage.input_tokens, saida + resposta.usage.output_tokens
 
 
 def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
@@ -149,24 +197,27 @@ def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
             messages=mensagens,
             output_config={"effort": "low"},
         )
-        entrada, saida = entrada + r.usage.input_tokens, saida + r.usage.output_tokens
-        if r.stop_reason != "tool_use":
+        entrada, saida = _somar_uso(r, entrada, saida)
+        if r.stop_reason == "end_turn":
             texto = "".join(bloco.text for bloco in r.content if bloco.type == "text")
-            return Resposta(texto, extrair_valor(texto), entrada, saida)
-        resultados = [
-            {
-                "type": "tool_result",
-                "tool_use_id": bloco.id,
-                "content": executar(bloco.name, bloco.input, reports),
-            }
-            for bloco in r.content
-            if bloco.type == "tool_use"
-        ]
+            return Resposta(texto, extrair_valor(texto), r.stop_reason, entrada, saida)
+        if r.stop_reason != "tool_use":
+            raise RuntimeError(f"o agente parou sem resposta final: stop_reason={r.stop_reason}")
         mensagens += [
             {"role": "assistant", "content": r.content},
-            {"role": "user", "content": resultados},
+            {"role": "user", "content": _resultados_das_ferramentas(r, reports)},
         ]
     raise RuntimeError(f"o agente não chegou a uma resposta em {MAX_VOLTAS} voltas")
+
+
+def _fracao_de_maior_lucro(custo_por_contato: float, margem: float, reports: Path) -> float:
+    curvas = pd.read_csv(reports / "50_decisao" / "curvas.csv")
+    premissas = json.loads((reports / "50_decisao" / "premissas.json").read_text(encoding="utf-8"))
+    uplift = curvas[curvas["estrategia"] == "uplift"]
+    por_orcamento = decisao.financeiro(
+        uplift, premissas["n_base"], decisao.Premissas(custo_por_contato, margem)
+    )
+    return float(decisao.melhor_ponto(por_orcamento)["fracao"])
 
 
 def gabarito(reports: Path = REPORTS) -> list[tuple[str, float]]:
@@ -176,35 +227,49 @@ def gabarito(reports: Path = REPORTS) -> list[tuple[str, float]]:
     auuc = tabela["modelos"].query("conjunto == 'teste'").set_index("modelo")["auuc"]
     idade = tabela["influenciados"].set_index("grupo")["idade"]
     curvas = tabela["curvas"].set_index(["estrategia", "fracao"])["incrementais"]
-    lucro_a_6 = {f: lucro("uplift", f, 6.0, 0.2, reports)["lucro"] for f in decisao.FRACOES}
-    perguntas = {
-        "Qual foi o efeito médio da campanha na taxa de compra, em pontos percentuais?": efeito[
-            "efeito_pp"
-        ],
-        "Quantos compradores a mais a campanha gerou entre os clientes tratados?": efeito[
-            "compras_incrementais"
-        ],
-        "Qual o efeito da campanha, em p.p., no decil de clientes que menos gastavam antes?": (
-            segmentos[("decil_gasto", "D01")]
+    return [
+        (
+            "Qual foi o efeito médio da campanha na taxa de compra, em pontos percentuais?",
+            efeito["efeito_pp"],
         ),
-        "Qual a AUUC do S-learner no conjunto de teste?": auuc["S-learner"],
-        "Qual a mediana de idade dos 20% de clientes com maior uplift previsto?": idade[
-            "20% maior uplift"
-        ],
-        "Quantos compradores a mais teremos mandando por uplift para 20% da base?": curvas[
-            ("uplift", 0.2)
-        ],
-        "Qual o lucro incremental de mandar por uplift para 15% da base, com contato a 3 "
-        "rublos e margem de 20%?": lucro("uplift", 0.15, 3.0, 0.2, reports)["lucro"],
-        "Com contato a 5 rublos e margem de 25%, qual o lucro de mandar por propensão para "
-        "30% da base?": lucro("propensão", 0.3, 5.0, 0.25, reports)["lucro"],
-        "Qual o lucro de mandar a campanha para a base inteira com contato a 6 rublos e "
-        "margem de 20%?": lucro("uplift", 1.0, 6.0, 0.2, reports)["lucro"],
-        "Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar "
-        "por uplift para ter o maior lucro? Responda em %.": 100
-        * max(lucro_a_6, key=lucro_a_6.get),
-    }
-    return list(perguntas.items())
+        (
+            "Quantos compradores a mais a campanha gerou entre os clientes tratados?",
+            efeito["compras_incrementais"],
+        ),
+        (
+            "Qual o efeito da campanha, em p.p., no decil de clientes que menos gastavam antes?",
+            segmentos[("decil_gasto", "D01")],
+        ),
+        ("Qual a AUUC do S-learner no conjunto de teste?", auuc["S-learner"]),
+        (
+            "Qual a mediana de idade dos 20% de clientes com maior uplift previsto?",
+            idade["20% maior uplift"],
+        ),
+        (
+            "Quantos compradores a mais teremos mandando por uplift para 20% da base?",
+            curvas[("uplift", 0.2)],
+        ),
+        (
+            "Qual o lucro incremental de mandar por uplift para 15% da base, com contato a 3 "
+            "rublos e margem de 20%?",
+            lucro("uplift", 0.15, 3.0, 0.2, reports)["lucro"],
+        ),
+        (
+            "Com contato a 5 rublos e margem de 25%, qual o lucro de mandar por propensão para "
+            "30% da base?",
+            lucro("propensão", 0.3, 5.0, 0.25, reports)["lucro"],
+        ),
+        (
+            "Qual o lucro de mandar a campanha para a base inteira com contato a 6 rublos e "
+            "margem de 20%?",
+            lucro("uplift", 1.0, 6.0, 0.2, reports)["lucro"],
+        ),
+        (
+            "Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar "
+            "por uplift, escolhendo a fração de maior lucro_validacao? Responda em %.",
+            100 * _fracao_de_maior_lucro(6.0, 0.2, reports),
+        ),
+    ]
 
 
 def acertou(resposta: float | None, esperado: float) -> bool:
@@ -230,6 +295,8 @@ def avaliar(cliente=None, reports: Path = REPORTS) -> pd.DataFrame:
                 "esperado": round(float(esperado), 4),
                 "resposta": r.valor,
                 "acertou": acertou(r.valor, esperado),
+                "stop_reason": r.stop_reason,
+                "texto": r.texto,
                 "tokens_entrada": r.tokens_entrada,
                 "tokens_saida": r.tokens_saida,
             }
@@ -254,7 +321,8 @@ def escrever_relatorio(avaliacao: pd.DataFrame, modelo: str, reports: Path = REP
         tokens=int(tokens_entrada + tokens_saida),
         custo=custo_em_dolares(modelo, tokens_entrada, tokens_saida),
         tabela=relatorio.tabela(
-            avaliacao.drop(columns=["tokens_entrada", "tokens_saida"]), casas=4
+            avaliacao.drop(columns=["stop_reason", "texto", "tokens_entrada", "tokens_saida"]),
+            casas=4,
         ),
     )
     (reports / "agente.md").write_text(texto, encoding="utf-8")
