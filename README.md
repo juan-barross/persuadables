@@ -1,5 +1,7 @@
 # Persuadables
 
+[![CI](https://github.com/juan-barross/persuadables/actions/workflows/ci.yml/badge.svg)](https://github.com/juan-barross/persuadables/actions/workflows/ci.yml)
+
 Peguei o teste de campanha da X5 RetailHero, uma rede de varejo russa: 200 mil clientes, metade
 sorteada para receber a mensagem, e 45,8 milhões de itens comprados antes do envio. A pergunta
 é para quem vale mandar. Persuadables é como a literatura de uplift chama quem só compra se
@@ -121,7 +123,7 @@ a partir do CSV salvo.
 
 ## Testes
 
-`uv run pytest` roda 163 testes. O que mais me importa é o de vazamento: apagar ou alterar tudo
+`uv run pytest` roda 166 testes. O que mais me importa é o de vazamento: apagar ou alterar tudo
 depois da data de corte não pode mudar o perfil, numa amostra com compras plantadas no futuro e
 uma exatamente no instante do corte. A estatística é conferida contra statsmodels e simulação, o
 SQL da Criteo contra Python, e o pipeline inteiro roda na amostra sem perder linhas e achando o
