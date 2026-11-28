@@ -167,16 +167,16 @@ def cliente_padrao() -> anthropic.Anthropic:
     return anthropic.Anthropic(max_retries=TENTATIVAS)
 
 
+def _resultado(bloco, reports: Path) -> dict:
+    try:
+        conteudo, falhou = executar(bloco.name, bloco.input, reports), False
+    except (ValueError, TypeError, KeyError) as erro:
+        conteudo, falhou = f"erro: {erro}", True
+    return {"type": "tool_result", "tool_use_id": bloco.id, "content": conteudo, "is_error": falhou}
+
+
 def _resultados_das_ferramentas(resposta, reports: Path) -> list[dict]:
-    return [
-        {
-            "type": "tool_result",
-            "tool_use_id": bloco.id,
-            "content": executar(bloco.name, bloco.input, reports),
-        }
-        for bloco in resposta.content
-        if bloco.type == "tool_use"
-    ]
+    return [_resultado(bloco, reports) for bloco in resposta.content if bloco.type == "tool_use"]
 
 
 def _somar_uso(resposta, entrada: int, saida: int) -> tuple[int, int]:
@@ -198,16 +198,17 @@ def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
             output_config={"effort": "low"},
         )
         entrada, saida = _somar_uso(r, entrada, saida)
-        if r.stop_reason == "end_turn":
-            texto = "".join(bloco.text for bloco in r.content if bloco.type == "text")
-            return Resposta(texto, extrair_valor(texto), r.stop_reason, entrada, saida)
         if r.stop_reason != "tool_use":
-            raise RuntimeError(f"o agente parou sem resposta final: stop_reason={r.stop_reason}")
+            texto = "".join(bloco.text for bloco in r.content if bloco.type == "text")
+            valor = extrair_valor(texto) if r.stop_reason == "end_turn" else None
+            return Resposta(texto, valor, r.stop_reason, entrada, saida)
         mensagens += [
             {"role": "assistant", "content": r.content},
             {"role": "user", "content": _resultados_das_ferramentas(r, reports)},
         ]
-    raise RuntimeError(f"o agente não chegou a uma resposta em {MAX_VOLTAS} voltas")
+    return Resposta(
+        f"sem resposta final em {MAX_VOLTAS} voltas", None, "max_voltas", entrada, saida
+    )
 
 
 def _fracao_de_maior_lucro(custo_por_contato: float, margem: float, reports: Path) -> float:
@@ -286,6 +287,7 @@ def custo_em_dolares(modelo: str, tokens_entrada: int, tokens_saida: int) -> flo
 
 def avaliar(cliente=None, reports: Path = REPORTS) -> pd.DataFrame:
     cliente = cliente or cliente_padrao()
+    destino = reports / "60_agente" / "avaliacao.csv"
     linhas = []
     for pergunta, esperado in gabarito(reports):
         r = perguntar(pergunta, cliente, reports)
@@ -301,8 +303,8 @@ def avaliar(cliente=None, reports: Path = REPORTS) -> pd.DataFrame:
                 "tokens_saida": r.tokens_saida,
             }
         )
+        relatorio.salvar_csv(pd.DataFrame(linhas), destino)
     avaliacao = pd.DataFrame(linhas)
-    relatorio.salvar_csv(avaliacao, reports / "60_agente" / "avaliacao.csv")
     escrever_relatorio(avaliacao, MODELO, reports)
     return avaliacao
 

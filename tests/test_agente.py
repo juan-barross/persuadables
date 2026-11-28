@@ -154,16 +154,42 @@ def test_pergunta_devolve_o_resultado_da_ferramenta_ao_modelo(reports_minimos: P
     assert '"lucro"' in resultado["content"]
 
 
-def test_pergunta_cortada_por_limite_de_tokens_levanta_erro(reports_minimos: Path) -> None:
+def test_pergunta_cortada_por_limite_de_tokens_fica_sem_valor(reports_minimos: Path) -> None:
     cliente = ClienteRoteirizado([resposta("max_tokens", texto("RESPOSTA: 12"))])
-    with pytest.raises(RuntimeError, match="max_tokens"):
-        agente.perguntar("Qual o lucro?", cliente, reports_minimos)
+    r = agente.perguntar("Qual o lucro?", cliente, reports_minimos)
+    assert (r.valor, r.stop_reason) == (None, "max_tokens")
 
 
-def test_pergunta_sem_resposta_final_levanta_erro(reports_minimos: Path) -> None:
+def test_pergunta_sem_resposta_final_guarda_os_tokens(reports_minimos: Path) -> None:
     chamadas = [resposta("tool_use", chamada("lucro", ENTRADA_DO_LUCRO))] * agente.MAX_VOLTAS
-    with pytest.raises(RuntimeError, match="voltas"):
-        agente.perguntar("Qual o lucro?", ClienteRoteirizado(chamadas), reports_minimos)
+    r = agente.perguntar("Qual o lucro?", ClienteRoteirizado(chamadas), reports_minimos)
+    assert (r.valor, r.stop_reason) == (None, "max_voltas")
+    assert r.tokens_entrada == 100 * agente.MAX_VOLTAS
+
+
+@pytest.mark.parametrize("entrada", [{"estrategia": "uplift"}, {**ENTRADA_DO_LUCRO, "extra": 1}])
+def test_erro_da_ferramenta_volta_para_o_modelo(entrada: dict, reports_minimos: Path) -> None:
+    cliente = ClienteRoteirizado(
+        [
+            resposta("tool_use", chamada("lucro", entrada)),
+            resposta("end_turn", texto("RESPOSTA: 1")),
+        ]
+    )
+    agente.perguntar("Qual o lucro?", cliente, reports_minimos)
+    resultado = cliente.pedidos[1]["messages"][2]["content"][0]
+    assert resultado["is_error"]
+    assert resultado["content"].startswith("erro: ")
+
+
+def test_avaliacao_interrompida_guarda_o_que_ja_respondeu(
+    reports_minimos: Path, tmp_path: Path
+) -> None:
+    reports = tmp_path / "copia"
+    shutil.copytree(reports_minimos, reports)
+    cliente = ClienteRoteirizado([resposta("end_turn", texto("RESPOSTA: 1"))] * 2)
+    with pytest.raises(StopIteration):
+        agente.avaliar(cliente, reports)
+    assert len(pd.read_csv(reports / "60_agente" / "avaliacao.csv")) == 2
 
 
 def test_gabarito_tem_resposta_numerica_para_toda_pergunta(reports_minimos: Path) -> None:
