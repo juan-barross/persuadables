@@ -30,5 +30,9 @@ jobs:
       - name: Testes
         run: uv run pytest -q
 
-      - name: Pipeline na amostra
-        run: uv run persuadables --amostra tudo
+      - name: Pipeline na amostra com o pacote instalado
+        run: |
+          uv build --wheel
+          uv pip install --reinstall --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/.venv/bin/persuadables" --amostra tudo

@@ -7,7 +7,9 @@ import pandas as pd
 
 from persuadables import relatorio, stats
 
-SQL = Path(__file__).resolve().parents[2] / "sql"
+SQL = Path(__file__).resolve().parent / "sql"
+if not SQL.is_dir():
+    SQL = Path(__file__).resolve().parents[2] / "sql"
 DATA_DE_CORTE = "2019-03-19"
 TABELAS_X5 = ("clients", "uplift_train", "purchases")
 TABELAS = (*TABELAS_X5, "perfil_cliente", "criteo")

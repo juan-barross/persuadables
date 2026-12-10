@@ -42,6 +42,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/persuadables"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"sql" = "persuadables/sql"
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
