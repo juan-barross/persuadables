@@ -36,12 +36,14 @@ sensibilidade completa está em [`decisao.md`](reports/decisao.md). Escrevi a re
 CRM no [memorando](docs/memorando.md), e o simulador em Streamlit refaz a conta se você mudar
 custo, margem e compras por comprador.
 
-Também tem um agente que responde perguntas do gerente lendo os relatórios e chamando a conta de
-lucro. O Nemotron 3 Ultra gratuito acertou as dez perguntas na avaliação pela OpenRouter.
-Na última, o agente comparou os 20 orçamentos em uma chamada e escolheu enviar a campanha
-para 15% da base, fração de maior lucro na validação com contato a ₽ 6 e margem de 20%.
-As dez perguntas e os
-resultados estão no [relatório da avaliação](reports/agente.md).
+O agente de CRM usa LangChain para consultar os relatórios, calcular o lucro e comparar os
+20 orçamentos em uma chamada. Na primeira rodada com LangChain, o Nemotron 3 Ultra acertou
+as duas primeiras perguntas. A OpenRouter esgotou a cota diária gratuita durante a terceira.
+As respostas estão na [avaliação parcial](reports/60_agente/avaliacao_langchain_parcial.csv).
+
+Na [avaliação completa anterior à migração](reports/agente.md), o mesmo modelo acertou as dez
+perguntas. Com contato a ₽ 6 e margem de 20%, escolheu corretamente enviar a campanha para
+15% da base, fração de maior lucro na validação.
 
 ## Rodar
 

@@ -5,9 +5,10 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-import anthropic
 import duckdb
 import pandas as pd
+from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import HumanMessage, SystemMessage, ToolCall, ToolMessage
 
 from persuadables import decisao, relatorio
 
@@ -169,53 +170,44 @@ def extrair_valor(texto: str) -> float | None:
     return float(achados[-1]) if achados else None
 
 
-def cliente_padrao() -> anthropic.Anthropic:
-    if OPENROUTER:
-        return anthropic.Anthropic(
-            base_url="https://openrouter.ai/api", auth_token=OPENROUTER, max_retries=TENTATIVAS
-        )
-    return anthropic.Anthropic(max_retries=TENTATIVAS)
+def cliente_padrao() -> ChatAnthropic:
+    conexao = (
+        {"base_url": "https://openrouter.ai/api", "auth_token": OPENROUTER} if OPENROUTER else {}
+    )
+    return ChatAnthropic(
+        model=MODELO,
+        max_tokens=4096,
+        max_retries=TENTATIVAS,
+        output_config={"effort": "low"},
+        **conexao,
+    )
 
 
-def _resultado(bloco, reports: Path) -> dict:
+def _resultado(chamada: ToolCall, reports: Path) -> ToolMessage:
     try:
-        conteudo, falhou = executar(bloco.name, bloco.input, reports), False
+        conteudo = executar(chamada["name"], chamada["args"], reports)
+        status = "success"
     except (ValueError, TypeError, KeyError) as erro:
-        conteudo, falhou = f"erro: {erro}", True
-    return {"type": "tool_result", "tool_use_id": bloco.id, "content": conteudo, "is_error": falhou}
-
-
-def _resultados_das_ferramentas(resposta, reports: Path) -> list[dict]:
-    return [_resultado(bloco, reports) for bloco in resposta.content if bloco.type == "tool_use"]
-
-
-def _somar_uso(resposta, entrada: int, saida: int) -> tuple[int, int]:
-    return entrada + resposta.usage.input_tokens, saida + resposta.usage.output_tokens
+        conteudo, status = f"erro: {erro}", "error"
+    return ToolMessage(content=conteudo, tool_call_id=chamada["id"], status=status)
 
 
 def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
     cliente = cliente or cliente_padrao()
-    mensagens = [{"role": "user", "content": pergunta}]
-    ferramentas_disponiveis = ferramentas(reports)
+    modelo = cliente.bind_tools(ferramentas(reports), strict=True)
+    mensagens = [SystemMessage(content=SISTEMA), HumanMessage(content=pergunta)]
     entrada = saida = 0
     for _ in range(MAX_VOLTAS):
-        r = cliente.messages.create(
-            model=MODELO,
-            max_tokens=4096,
-            system=SISTEMA,
-            tools=ferramentas_disponiveis,
-            messages=mensagens,
-            output_config={"effort": "low"},
-        )
-        entrada, saida = _somar_uso(r, entrada, saida)
-        if r.stop_reason != "tool_use":
-            texto = "".join(bloco.text for bloco in r.content if bloco.type == "text")
-            valor = extrair_valor(texto) if r.stop_reason == "end_turn" else None
-            return Resposta(texto, valor, r.stop_reason, entrada, saida)
-        mensagens += [
-            {"role": "assistant", "content": r.content},
-            {"role": "user", "content": _resultados_das_ferramentas(r, reports)},
-        ]
+        r = modelo.invoke(mensagens)
+        uso = r.usage_metadata
+        entrada += uso["input_tokens"]
+        saida += uso["output_tokens"]
+        motivo = r.response_metadata["stop_reason"]
+        if motivo != "tool_use":
+            valor = extrair_valor(r.text) if motivo == "end_turn" else None
+            return Resposta(r.text, valor, motivo, entrada, saida)
+        mensagens.append(r)
+        mensagens.extend(_resultado(chamada, reports) for chamada in r.tool_calls)
     return Resposta(
         f"sem resposta final em {MAX_VOLTAS} voltas", None, "max_voltas", entrada, saida
     )

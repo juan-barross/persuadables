@@ -19,6 +19,9 @@ número.
   sem baixar dados, e cada resposta pode ser conferida contra um arquivo.
 - As ferramentas usam `strict: true`, e `consultar` recusa qualquer comando que não seja um
   único `SELECT`.
+- A conversa usa `ChatAnthropic` do LangChain. O agente registra as três ferramentas com
+  `bind_tools` e devolve cada resultado ao modelo em uma `ToolMessage` com o identificador
+  da chamada. Cada pergunta tem um limite de oito rodadas.
 - A avaliação usa dez perguntas com resposta calculada a partir dos próprios relatórios, não
   digitada à mão, e conta acerto com erro de até 1%.
 - O modelo vem de `PERSUADABLES_MODELO` (padrão `anthropic/claude-opus-5.5` pela OpenRouter,

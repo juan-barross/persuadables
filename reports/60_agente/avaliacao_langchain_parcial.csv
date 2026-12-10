@@ -1,0 +1,3 @@
+pergunta,esperado,resposta,acertou,stop_reason,texto,tokens_entrada,tokens_saida
+"Qual foi o efeito médio da campanha na taxa de compra, em pontos percentuais?",3.3231,3.32308,True,end_turn,RESPOSTA: 3.32308,2583,152
+Quantos compradores a mais a campanha gerou entre os clientes tratados?,3322.45,3322.45,True,end_turn,RESPOSTA: 3322.45,2707,512

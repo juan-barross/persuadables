@@ -1,10 +1,10 @@
 import json
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from langchain_core.messages import AIMessage, ToolMessage
 
 from persuadables import agente, decisao
 
@@ -19,25 +19,33 @@ ENTRADA_DO_LUCRO = {
 class ClienteRoteirizado:
     def __init__(self, respostas: list) -> None:
         self.respostas = iter(respostas)
-        self.pedidos: list[dict] = []
-        self.messages = self
+        self.pedidos = []
 
-    def create(self, **pedido) -> SimpleNamespace:
-        self.pedidos.append(pedido)
+    def bind_tools(self, ferramentas, *, strict):
+        assert strict
+        assert {f["name"] for f in ferramentas} == {"consultar", "lucro", "comparar_orcamentos"}
+        return self
+
+    def invoke(self, mensagens) -> AIMessage:
+        self.pedidos.append(mensagens.copy())
         return next(self.respostas)
 
 
-def resposta(stop_reason: str, *blocos) -> SimpleNamespace:
-    uso = SimpleNamespace(input_tokens=100, output_tokens=20)
-    return SimpleNamespace(stop_reason=stop_reason, content=list(blocos), usage=uso)
+def resposta(stop_reason: str, *blocos) -> AIMessage:
+    return AIMessage(
+        content=[b for b in blocos if b["type"] == "text"],
+        tool_calls=[b for b in blocos if b["type"] == "tool_call"],
+        usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120},
+        response_metadata={"stop_reason": stop_reason},
+    )
 
 
-def texto(conteudo: str) -> SimpleNamespace:
-    return SimpleNamespace(type="text", text=conteudo)
+def texto(conteudo: str) -> dict:
+    return {"type": "text", "text": conteudo}
 
 
-def chamada(nome: str, entrada: dict) -> SimpleNamespace:
-    return SimpleNamespace(type="tool_use", id="t1", name=nome, input=entrada)
+def chamada(nome: str, entrada: dict) -> dict:
+    return {"type": "tool_call", "id": "t1", "name": nome, "args": entrada}
 
 
 def test_extrai_o_numero_da_ultima_linha() -> None:
@@ -164,9 +172,10 @@ def test_pergunta_devolve_o_resultado_da_ferramenta_ao_modelo(reports_minimos: P
         ]
     )
     agente.perguntar("Qual o lucro?", cliente, reports_minimos)
-    resultado = cliente.pedidos[1]["messages"][2]["content"][0]
-    assert resultado["type"] == "tool_result"
-    assert '"lucro"' in resultado["content"]
+    resultado = cliente.pedidos[1][-1]
+    assert isinstance(resultado, ToolMessage)
+    assert resultado.tool_call_id == "t1"
+    assert '"lucro"' in resultado.content
 
 
 def test_pergunta_cortada_por_limite_de_tokens_fica_sem_valor(reports_minimos: Path) -> None:
@@ -191,9 +200,9 @@ def test_erro_da_ferramenta_volta_para_o_modelo(entrada: dict, reports_minimos: 
         ]
     )
     agente.perguntar("Qual o lucro?", cliente, reports_minimos)
-    resultado = cliente.pedidos[1]["messages"][2]["content"][0]
-    assert resultado["is_error"]
-    assert resultado["content"].startswith("erro: ")
+    resultado = cliente.pedidos[1][-1]
+    assert resultado.status == "error"
+    assert resultado.content.startswith("erro: ")
 
 
 def test_avaliacao_interrompida_guarda_o_que_ja_respondeu(
