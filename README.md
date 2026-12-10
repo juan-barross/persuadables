@@ -37,10 +37,11 @@ CRM no [memorando](docs/memorando.md), e o simulador em Streamlit refaz a conta 
 custo, margem e compras por comprador.
 
 Também tem um agente que responde perguntas do gerente lendo os relatórios e chamando a conta de
-lucro. Rodei num modelo gratuito (Nemotron 3 Ultra, pela OpenRouter) e ele acertou 9 de 10
-perguntas com resposta conhecida. Errou a que exige comparar 20 orçamentos
-([`reports/agente.md`](reports/agente.md)). Essa avaliação é anterior à troca da escolha de
-fração para a validação e ao ticket por fração, então vale refazer com `avaliar-agente`.
+lucro. Em 10/12/2026, o Nemotron 3 Ultra gratuito acertou 9 das 10 perguntas pela OpenRouter,
+já com o ticket calculado por fração. Na última, precisava comparar 20 orçamentos e escolher
+o de maior lucro na validação. Com contato a ₽ 6 e margem de 20%, a resposta era 15% da base.
+O agente atingiu o limite de oito rodadas sem dar uma resposta final. As dez perguntas e os
+resultados estão no [relatório da avaliação](reports/agente.md).
 
 ## Rodar
 
