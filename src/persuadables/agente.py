@@ -51,7 +51,9 @@ COLUNAS_DO_LUCRO = [
 SISTEMA = (
     "Você é analista de CRM e responde perguntas sobre o experimento nos relatórios carregados. "
     "Use as ferramentas: `consultar` lê as tabelas de "
-    "resultado e `lucro` calcula compradores e lucro de um orçamento. Valores em rublos, "
+    "resultado e `lucro` calcula compradores e lucro de um orçamento. Para escolher a fração "
+    "de envio por uplift, use `comparar_orcamentos` uma vez com o custo e a margem da pergunta. "
+    "Valores em rublos, "
     "efeitos em pontos percentuais. Termine sempre com uma linha 'RESPOSTA: <número>', sem "
     "separador de milhar e com ponto como separador decimal."
 )
@@ -103,6 +105,13 @@ def ferramentas(reports: Path = REPORTS) -> list[dict]:
             custo_por_contato=numero,
             margem=numero,
         ),
+        ferramenta(
+            "comparar_orcamentos",
+            "Compara todas as frações de envio por uplift em uma chamada e retorna a porcentagem "
+            "da base com maior lucro na validação. Informe a margem como fração (20% = 0.2).",
+            custo_por_contato=numero,
+            margem=numero,
+        ),
     ]
 
 
@@ -148,6 +157,7 @@ def executar(nome: str, entrada: dict, reports: Path = REPORTS) -> str:
     despacho = {
         "consultar": lambda: consultar(entrada["sql"], reports),
         "lucro": lambda: json.dumps(lucro(**entrada, reports=reports), ensure_ascii=False),
+        "comparar_orcamentos": lambda: json.dumps(comparar_orcamentos(**entrada, reports=reports)),
     }
     if nome not in despacho:
         raise ValueError(f"ferramenta desconhecida: {nome}")
@@ -211,14 +221,22 @@ def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
     )
 
 
-def _fracao_de_maior_lucro(custo_por_contato: float, margem: float, reports: Path) -> float:
+def _orcamentos_uplift(custo_por_contato: float, margem: float, reports: Path) -> pd.DataFrame:
     curvas = pd.read_csv(reports / "50_decisao" / "curvas.csv")
     premissas = json.loads((reports / "50_decisao" / "premissas.json").read_text(encoding="utf-8"))
     uplift = curvas[curvas["estrategia"] == "uplift"]
-    por_orcamento = decisao.financeiro(
+    return decisao.financeiro(
         uplift, premissas["n_base"], decisao.Premissas(custo_por_contato, margem)
     )
-    return float(decisao.melhor_ponto(por_orcamento)["fracao"])
+
+
+def comparar_orcamentos(custo_por_contato: float, margem: float, reports: Path) -> dict:
+    orcamentos = _orcamentos_uplift(custo_por_contato, margem, reports)
+    melhor = decisao.melhor_ponto(orcamentos)
+    return {
+        "porcentagem_recomendada": round(100 * melhor["fracao"], 2),
+        "orcamentos": orcamentos[["fracao", "lucro_validacao"]].round(2).to_dict("records"),
+    }
 
 
 def gabarito(reports: Path = REPORTS) -> list[tuple[str, float]]:
@@ -268,7 +286,7 @@ def gabarito(reports: Path = REPORTS) -> list[tuple[str, float]]:
         (
             "Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar "
             "por uplift, escolhendo a fração de maior lucro_validacao? Responda em %.",
-            100 * _fracao_de_maior_lucro(6.0, 0.2, reports),
+            100 * decisao.melhor_ponto(_orcamentos_uplift(6.0, 0.2, reports))["fracao"],
         ),
     ]
 

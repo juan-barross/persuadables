@@ -2,8 +2,9 @@
 
 Gerado por `persuadables avaliar-agente`. Modelo: `{modelo}`.
 
-O agente responde perguntas do gerente de CRM usando duas ferramentas: `consultar`, que lê as
-tabelas de resultado em `reports/`, e `lucro`, que roda a mesma conta do simulador. As respostas
+O agente lê as tabelas com `consultar` e calcula o lucro de uma fração com `lucro`.
+Com `comparar_orcamentos`, avalia toda a grade de envio por uplift e escolhe a fração de
+maior lucro na validação. As respostas
 certas vêm dos próprios relatórios, e uma resposta conta como acerto quando erra no máximo
 {tolerancia:.0%}.
 

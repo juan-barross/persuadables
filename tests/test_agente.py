@@ -76,6 +76,21 @@ def test_lucro_recusa_fracao_fora_da_grade(reports_minimos: Path) -> None:
     assert "erro" in agente.lucro("uplift", 0.33, 3.0, 0.2, reports_minimos)
 
 
+def test_comparar_orcamentos_escolhe_pela_validacao_em_uma_chamada(reports_minimos: Path) -> None:
+    arquivo = reports_minimos / "50_decisao" / "curvas.csv"
+    curvas = pd.read_csv(arquivo)
+    curvas.loc[
+        (curvas["estrategia"] == "uplift") & (curvas["fracao"] == 0.4), "vendas_validacao"
+    ] = 2_000_000
+    curvas.to_csv(arquivo, index=False)
+    entrada = {"custo_por_contato": 6.0, "margem": 0.25}
+    resultado = json.loads(agente.executar("comparar_orcamentos", entrada, reports_minimos))
+    pontos = resultado["orcamentos"]
+    assert [p["fracao"] for p in pontos] == list(decisao.FRACOES)
+    assert resultado["porcentagem_recomendada"] == 40
+    assert max(p["lucro_validacao"] for p in pontos) == 2_000_000 * 0.25 - 4_000 * 6
+
+
 def test_consultar_le_as_tabelas(reports_minimos: Path) -> None:
     linhas = json.loads(
         agente.consultar("SELECT modelo FROM modelos WHERE conjunto = 'teste'", reports_minimos)
@@ -104,7 +119,7 @@ def test_consultar_limita_o_tempo(reports_minimos: Path, monkeypatch: pytest.Mon
 
 
 def test_ferramentas_descrevem_as_colunas_das_curvas(reports_minimos: Path) -> None:
-    consultar, _ = agente.ferramentas(reports_minimos)
+    consultar = next(f for f in agente.ferramentas(reports_minimos) if f["name"] == "consultar")
     colunas = pd.read_csv(reports_minimos / "50_decisao" / "curvas.csv", nrows=0).columns
     assert f"curvas({', '.join(colunas)})" in consultar["description"]
 

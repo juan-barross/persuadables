@@ -11,9 +11,10 @@ número.
 
 ## Decisão
 
-- O agente tem duas ferramentas: `consultar`, que roda um `SELECT` nas tabelas de `reports/`
-  (efeito, segmentos, CUPED, modelos, influenciados e curvas), e `lucro`, que chama
-  `decisao.financeiro`, a mesma função do simulador.
+- O agente usa `consultar` para ler as tabelas de resultados e `lucro` para calcular o
+  resultado de uma fração de envio. Para escolher um orçamento, `comparar_orcamentos` calcula
+  a grade inteira de uplift com `decisao.financeiro` e seleciona a fração pelo lucro na
+  validação, como no simulador. As 20 frações cabem em uma chamada da ferramenta.
 - Ele não acessa a base da X5. Tudo o que lê está versionado no git, então funciona num clone
   sem baixar dados, e cada resposta pode ser conferida contra um arquivo.
 - As ferramentas usam `strict: true`, e `consultar` recusa qualquer comando que não seja um

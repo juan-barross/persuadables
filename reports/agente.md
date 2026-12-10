@@ -2,12 +2,13 @@
 
 Gerado por `persuadables avaliar-agente`. Modelo: `nvidia/nemotron-3-ultra-550b-a55b:free`.
 
-O agente responde perguntas do gerente de CRM usando duas ferramentas: `consultar`, que lê as
-tabelas de resultado em `reports/`, e `lucro`, que roda a mesma conta do simulador. As respostas
+O agente lê as tabelas com `consultar` e calcula o lucro de uma fração com `lucro`.
+Com `comparar_orcamentos`, avalia toda a grade de envio por uplift e escolhe a fração de
+maior lucro na validação. As respostas
 certas vêm dos próprios relatórios, e uma resposta conta como acerto quando erra no máximo
 1%.
 
-**9 de 10 acertos**, com 53,670 tokens no total (cerca de US$ 0.00).
+**10 de 10 acertos**, com 35,588 tokens no total (cerca de US$ 0.00).
 
 | pergunta | esperado | resposta | acertou |
 |---|---|---|---|
@@ -20,4 +21,4 @@ certas vêm dos próprios relatórios, e uma resposta conta como acerto quando e
 | Qual o lucro incremental de mandar por uplift para 15% da base, com contato a 3 rublos e margem de 20%? | 89,558.56 | 89,558.56 | True |
 | Com contato a 5 rublos e margem de 25%, qual o lucro de mandar por propensão para 30% da base? | -201,900.76 | -201,900.76 | True |
 | Qual o lucro de mandar a campanha para a base inteira com contato a 6 rublos e margem de 20%? | -539,593.07 | -539,593.07 | True |
-| Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar por uplift, escolhendo a fração de maior lucro_validacao? Responda em %. | 15 | n/d | False |
+| Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar por uplift, escolhendo a fração de maior lucro_validacao? Responda em %. | 15 | 15 | True |

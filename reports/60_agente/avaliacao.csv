@@ -1,15 +1,19 @@
 pergunta,esperado,resposta,acertou,stop_reason,texto,tokens_entrada,tokens_saida
-"Qual foi o efeito médio da campanha na taxa de compra, em pontos percentuais?",3.3231,3.32308,True,end_turn,RESPOSTA: 3.32308,2188,153
-Quantos compradores a mais a campanha gerou entre os clientes tratados?,3322.45,3322.45,True,end_turn,"A campanha gerou **3.322,45 compradores incrementais** entre os clientes tratados.
+"Qual foi o efeito médio da campanha na taxa de compra, em pontos percentuais?",3.3231,3.32308,True,end_turn,RESPOSTA: 3.32308,2565,355
+Quantos compradores a mais a campanha gerou entre os clientes tratados?,3322.45,3322.45,True,end_turn,RESPOSTA: 3322.45,2609,306
+"Qual o efeito da campanha, em p.p., no decil de clientes que menos gastavam antes?",7.2164,7.21642,True,end_turn,"O efeito da campanha no decil de clientes que menos gastavam antes (D01 de decil_gasto) é de **7.21642 p.p.**.
 
-RESPOSTA: 3322.45",2216,288
-"Qual o efeito da campanha, em p.p., no decil de clientes que menos gastavam antes?",7.2164,7.21642,True,end_turn,RESPOSTA: 7.21642,5446,318
-Qual a AUUC do S-learner no conjunto de teste?,0.0171,0.0171026,True,end_turn,RESPOSTA: 0.0171026,2203,140
-Qual a mediana de idade dos 20% de clientes com maior uplift previsto?,58,58,True,end_turn,"A tabela `influenciados` contém o grupo ""20% maior uplift"" com a coluna `idade` igual a 58, que representa a mediana de idade desse segmento.
+RESPOSTA: 7.21642",4966,569
+Qual a AUUC do S-learner no conjunto de teste?,0.0171,0.0171026,True,end_turn,RESPOSTA: 0.0171026,2607,158
+Qual a mediana de idade dos 20% de clientes com maior uplift previsto?,58,58,True,end_turn,RESPOSTA: 58,3350,547
+Quantos compradores a mais teremos mandando por uplift para 20% da base?,2859.08,2859.08,True,end_turn,RESPOSTA: 2859.08,3020,896
+"Qual o lucro incremental de mandar por uplift para 15% da base, com contato a 3 rublos e margem de 20%?",89558.6,89558.6,True,end_turn,"O lucro incremental é de **89558.56** rublos.
 
-RESPOSTA: 58",3002,690
-Quantos compradores a mais teremos mandando por uplift para 20% da base?,2859.08,2859.08,True,end_turn,RESPOSTA: 2859.08,2452,722
-"Qual o lucro incremental de mandar por uplift para 15% da base, com contato a 3 rublos e margem de 20%?",89558.6,89558.6,True,end_turn,RESPOSTA: 89558.56,2487,343
-"Com contato a 5 rublos e margem de 25%, qual o lucro de mandar por propensão para 30% da base?",-201901,-201901,True,end_turn,RESPOSTA: -201900.76,2545,370
-Qual o lucro de mandar a campanha para a base inteira com contato a 6 rublos e margem de 20%?,-539593,-539593,True,end_turn,RESPOSTA: -539593.07,2559,382
-"Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar por uplift, escolhendo a fração de maior lucro_validacao? Responda em %.",15,,False,max_voltas,sem resposta final em 8 voltas,23463,1703
+RESPOSTA: 89558.56",2878,345
+"Com contato a 5 rublos e margem de 25%, qual o lucro de mandar por propensão para 30% da base?",-201901,-201901,True,end_turn,"O lucro de enviar a campanha por propensão para 30% da base, com custo de 5 rublos por contato e margem de 25%, é de **-201900.76** rublos.
+
+RESPOSTA: -201900.76",2881,381
+Qual o lucro de mandar a campanha para a base inteira com contato a 6 rublos e margem de 20%?,-539593,-539593,True,end_turn,"O lucro de enviar a campanha para toda a base (100%) com custo de contato de 6 rublos e margem de 20% é **-539593.07** rublos (prejuízo).
+
+RESPOSTA: -539593.07",2859,310
+"Com contato a 6 rublos e margem de 20%, qual porcentagem da base devemos contatar por uplift, escolhendo a fração de maior lucro_validacao? Responda em %.",15,15,True,end_turn,RESPOSTA: 15.0,3384,602
