@@ -8,7 +8,11 @@ import streamlit as st
 from persuadables.decisao import CORES, Premissas, financeiro, melhor_ponto
 from persuadables.relatorio import milhar
 
-DECISAO = Path(__file__).resolve().parents[1] / "reports" / "50_decisao"
+RAIZ = Path(__file__).resolve().parents[1]
+BASES = {
+    "X5 RetailHero": RAIZ / "reports",
+    "Amostra sintética": RAIZ / "data" / "amostra" / "reports",
+}
 COLUNAS_DO_DETALHE = {
     "contatos": "contatos",
     "incrementais": "compradores a mais",
@@ -21,10 +25,9 @@ COLUNAS_DO_DETALHE = {
 }
 
 
-@st.cache_data
-def _carregar() -> tuple[pd.DataFrame, dict]:
-    curvas = pd.read_csv(DECISAO / "curvas.csv")
-    premissas = json.loads((DECISAO / "premissas.json").read_text(encoding="utf-8"))
+def _carregar(pasta: Path) -> tuple[pd.DataFrame, dict]:
+    curvas = pd.read_csv(pasta / "curvas.csv")
+    premissas = json.loads((pasta / "premissas.json").read_text(encoding="utf-8"))
     return curvas, premissas
 
 
@@ -121,11 +124,18 @@ def _detalhe(no_orcamento: pd.DataFrame, fracao: float) -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Quem deve receber a campanha?", layout="wide")
-    curvas, premissas = _carregar()
     st.title("Quem deve receber a campanha?")
+    base = st.sidebar.radio("Base do experimento", list(BASES))
+    try:
+        curvas, premissas = _carregar(BASES[base] / "50_decisao")
+    except FileNotFoundError:
+        modo = " --amostra" if base == "Amostra sintética" else ""
+        comando = f"persuadables{modo} tudo"
+        st.info(f"Gere os relatórios desta base com `uv run {comando}`.")
+        st.stop()
     st.caption(
-        "X5 RetailHero: experimento randomizado com 200 mil clientes. As curvas vêm do conjunto "
-        "de teste dos modelos; valores em rublos. Código e método no README do repositório."
+        f"{base} · {milhar(premissas['n_base'])} clientes. "
+        "As curvas mostram o lucro estimado no conjunto de teste, em rublos."
     )
     premissas_escolhidas, fracao = _barra_lateral(premissas, curvas)
     por_orcamento = financeiro(curvas, premissas["n_base"], premissas_escolhidas)

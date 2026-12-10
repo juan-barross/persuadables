@@ -59,6 +59,10 @@ uv run persuadables --amostra tudo
 uv run streamlit run app/streamlit_app.py
 ```
 
+No simulador, selecione **Amostra sintética** para explorar o resultado da execução local ou
+**X5 RetailHero** para consultar os relatórios da campanha real incluídos no repositório.
+O indicador de fração recomendada usa o lucro na validação. O gráfico mostra o lucro no teste.
+
 Com os dados reais (uns 650 MB da X5 e 310 MB da Criteo) é `uv run persuadables tudo`. Cada etapa
 também roda sozinha: `baixar`, `auditar`, `perfil`, `placar`, `uplift`, `decisao` e `escala`.
 
