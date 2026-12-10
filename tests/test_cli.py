@@ -1,5 +1,7 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
@@ -33,3 +35,26 @@ def test_cli_avisa_quando_falta_tabela_da_x5(
     monkeypatch.chdir(tmp_path)
     resultado = CliRunner().invoke(cli.app, ["--amostra", "auditar"])
     assert isinstance(resultado.exception, FileNotFoundError)
+
+
+@pytest.mark.parametrize(
+    "opcoes,pasta", [([], Path("reports")), (["--amostra"], cli.PASTAS_DA_AMOSTRA.reports)]
+)
+def test_agente_usa_a_base_selecionada(tmp_path, monkeypatch, opcoes, pasta) -> None:
+    monkeypatch.chdir(tmp_path)
+    pastas = []
+
+    def perguntar(pergunta, reports):
+        pastas.append(reports)
+        return SimpleNamespace(texto=pergunta, tokens_entrada=0, tokens_saida=0)
+
+    def avaliar(reports):
+        pastas.append(reports)
+        return pd.DataFrame({"acertou": [True]})
+
+    monkeypatch.setattr(cli.agente, "perguntar", perguntar)
+    monkeypatch.setattr(cli.agente, "avaliar", avaliar)
+    runner = CliRunner()
+    assert runner.invoke(cli.app, [*opcoes, "perguntar", "Qual o efeito?"]).exit_code == 0
+    assert runner.invoke(cli.app, [*opcoes, "avaliar-agente"]).exit_code == 0
+    assert pastas == [pasta, pasta]

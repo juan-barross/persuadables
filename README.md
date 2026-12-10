@@ -75,6 +75,9 @@ uv run --env-file .env persuadables perguntar "Qual o lucro mandando por uplift 
 `avaliar-agente` roda as dez perguntas de teste. O padrão é o Opus 5.5; para trocar, use
 `PERSUADABLES_MODELO`.
 
+Para consultar ou avaliar o agente com os relatórios sintéticos, passe `--amostra` antes de
+`perguntar` ou `avaliar-agente`. A avaliação nesse modo fica em `data/amostra/reports/agente.md`.
+
 ## Estrutura
 
 | Etapa | Código | Saída |
@@ -127,7 +130,7 @@ a partir do CSV salvo.
 
 ## Testes
 
-`uv run pytest` roda 166 testes. O que mais me importa é o de vazamento: apagar ou alterar tudo
+Rode a suíte com `uv run pytest`. O que mais me importa é o teste de vazamento: apagar ou alterar tudo
 depois da data de corte não pode mudar o perfil, numa amostra com compras plantadas no futuro e
 uma exatamente no instante do corte. A estatística é conferida contra statsmodels e simulação, o
 SQL da Criteo contra Python, e o pipeline inteiro roda na amostra sem perder linhas e achando o

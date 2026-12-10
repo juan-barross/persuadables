@@ -139,16 +139,17 @@ def cmd_escala(ctx: typer.Context) -> None:
 @app.command(
     name="perguntar", help="Responde uma pergunta do CRM com o agente (precisa de chave de API)."
 )
-def cmd_perguntar(pergunta: str) -> None:
-    resposta = agente.perguntar(pergunta)
+def cmd_perguntar(ctx: typer.Context, pergunta: str) -> None:
+    resposta = agente.perguntar(pergunta, reports=ctx.obj.reports)
     console.print(resposta.texto)
     console.print(f"[dim]{resposta.tokens_entrada + resposta.tokens_saida:,} tokens[/dim]")
 
 
 @app.command(name="avaliar-agente", help="Mede o agente contra respostas conhecidas.")
-def cmd_avaliar_agente() -> None:
-    avaliacao = agente.avaliar()
-    console.print(f"{avaliacao['acertou'].sum()} de {len(avaliacao)} acertos (reports/agente.md)")
+def cmd_avaliar_agente(ctx: typer.Context) -> None:
+    reports = ctx.obj.reports
+    avaliacao = agente.avaliar(reports=reports)
+    console.print(f"{avaliacao['acertou'].sum()} de {len(avaliacao)} acertos ({reports}/agente.md)")
 
 
 @app.command(name="tudo", help="Roda o pipeline inteiro, dos dados à prova de escala.")

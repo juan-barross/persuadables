@@ -49,8 +49,8 @@ COLUNAS_DO_LUCRO = [
     "lucro_vs_todos_sup",
 ]
 SISTEMA = (
-    "Você é analista de CRM e responde perguntas do gerente sobre um teste de campanha da X5 "
-    "com 200 mil clientes sorteados. Use as ferramentas: `consultar` lê as tabelas de "
+    "Você é analista de CRM e responde perguntas sobre o experimento nos relatórios carregados. "
+    "Use as ferramentas: `consultar` lê as tabelas de "
     "resultado e `lucro` calcula compradores e lucro de um orçamento. Valores em rublos, "
     "efeitos em pontos percentuais. Termine sempre com uma linha 'RESPOSTA: <número>', sem "
     "separador de milhar e com ponto como separador decimal."
