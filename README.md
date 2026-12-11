@@ -75,7 +75,7 @@ O agente precisa de uma chave da OpenRouter num `.env` (copie o `.env.example`):
 uv run --env-file .env persuadables perguntar "Qual o lucro mandando por uplift para 20% da base com contato a 4 rublos?"
 ```
 
-`avaliar-agente` roda as dez perguntas de teste. O padrão é o Opus 5.5; para trocar, use
+`avaliar-agente` roda as dez perguntas de teste. O padrão é o Nemotron 3 Ultra gratuito da OpenRouter; para trocar, use
 `PERSUADABLES_MODELO`.
 
 Para consultar ou avaliar o agente com os relatórios sintéticos, passe `--amostra` antes de

@@ -13,7 +13,7 @@ from langchain_openai import ChatOpenAI
 from persuadables import decisao, relatorio
 
 OPENROUTER = os.environ.get("OPENROUTER_API_KEY")
-MODELO = os.environ.get("PERSUADABLES_MODELO", "anthropic/claude-opus-5.5")
+MODELO = os.environ.get("PERSUADABLES_MODELO", "nvidia/nemotron-3-ultra-550b-a55b:free")
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 MOTIVOS = {"stop": "end_turn", "tool_calls": "tool_use", "length": "max_tokens"}
 REPORTS = Path(__file__).resolve().parents[2] / "reports"
