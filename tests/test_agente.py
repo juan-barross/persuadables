@@ -31,12 +31,15 @@ class ClienteRoteirizado:
         return next(self.respostas)
 
 
+FIM = {"end_turn": "stop", "tool_use": "tool_calls", "max_tokens": "length"}
+
+
 def resposta(stop_reason: str, *blocos) -> AIMessage:
     return AIMessage(
         content=[b for b in blocos if b["type"] == "text"],
         tool_calls=[b for b in blocos if b["type"] == "tool_call"],
         usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120},
-        response_metadata={"stop_reason": stop_reason},
+        response_metadata={"finish_reason": FIM[stop_reason]},
     )
 
 

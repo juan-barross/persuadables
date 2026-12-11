@@ -7,15 +7,15 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
-from langchain_anthropic import ChatAnthropic
-from langchain_core.messages import HumanMessage, SystemMessage, ToolCall, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolCall, ToolMessage
+from langchain_openai import ChatOpenAI
 
 from persuadables import decisao, relatorio
 
 OPENROUTER = os.environ.get("OPENROUTER_API_KEY")
-MODELO = os.environ.get(
-    "PERSUADABLES_MODELO", "anthropic/claude-opus-5.5" if OPENROUTER else "claude-opus-5-5"
-)
+MODELO = os.environ.get("PERSUADABLES_MODELO", "anthropic/claude-opus-5.5")
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+MOTIVOS = {"stop": "end_turn", "tool_calls": "tool_use", "length": "max_tokens"}
 REPORTS = Path(__file__).resolve().parents[2] / "reports"
 MAX_VOLTAS = 8
 MAX_LINHAS = 50
@@ -170,17 +170,20 @@ def extrair_valor(texto: str) -> float | None:
     return float(achados[-1]) if achados else None
 
 
-def cliente_padrao() -> ChatAnthropic:
-    conexao = (
-        {"base_url": "https://openrouter.ai/api", "auth_token": OPENROUTER} if OPENROUTER else {}
-    )
-    return ChatAnthropic(
+def cliente_padrao() -> ChatOpenAI:
+    return ChatOpenAI(
         model=MODELO,
+        base_url=OPENROUTER_URL,
+        api_key=OPENROUTER,
         max_tokens=4096,
         max_retries=TENTATIVAS,
-        output_config={"effort": "low"},
-        **conexao,
+        extra_body={"reasoning": {"effort": "low"}},
     )
+
+
+def motivo_da_parada(mensagem: AIMessage) -> str:
+    motivo = mensagem.response_metadata.get("finish_reason", "")
+    return MOTIVOS.get(motivo, motivo)
 
 
 def _resultado(chamada: ToolCall, reports: Path) -> ToolMessage:
@@ -202,7 +205,7 @@ def perguntar(pergunta: str, cliente=None, reports: Path = REPORTS) -> Resposta:
         uso = r.usage_metadata
         entrada += uso["input_tokens"]
         saida += uso["output_tokens"]
-        motivo = r.response_metadata["stop_reason"]
+        motivo = motivo_da_parada(r)
         if motivo != "tool_use":
             valor = extrair_valor(r.text) if motivo == "end_turn" else None
             return Resposta(r.text, valor, motivo, entrada, saida)
